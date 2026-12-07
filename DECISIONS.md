@@ -23,3 +23,15 @@ network or deploy keys.
 **Chosen.** Public on GitHub. The repo holds no app names, people, addresses or library details;
 anything app-specific stays in the app's own layer. The to-do list (NEXT_ACTIONS.md) stays on the
 owner's disk and out of git, since it names private apps.
+
+## 2026-12-07 — A photo view and grid keys in the kit
+
+**Chosen.** `photo.js`: `createPhotoView` (fit by default, Space, F, Z or a click for full size at the
+pointer, drag to move, double-click left to the app) and `gridKeys` (arrow keys move a highlight through
+a grid by on-screen position, Enter opens). Every app that shows photos uses the same keys.
+
+**Why.** The owner asked for photos to behave the same way in every app, as the video player does.
+The first version was written inside one app and was about to be copied into a second.
+
+**Considered and rejected.** Stepped zoom levels with + and -: more keys for little over fit and full
+size. Arrow keys panning at full size: the arrows already move between photos in every app.

@@ -1,0 +1,16 @@
+/* media-kit photo view and grid highlight (photo.js).
+   Fit: the photo fills its box with its shape kept, whatever room the box has. Full size: one image pixel per
+   CSS pixel, scrolled or dragged; margin auto centres a side that fits. Colours come from the app through
+   --mk-accent; nothing here sets a background, so the photo sits on the app's own. */
+.mk-photo { position: relative; overflow: hidden; touch-action: pan-y pinch-zoom; }
+.mk-photo-img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; display: block;
+  user-select: none; -webkit-user-select: none; cursor: zoom-in; }
+.mk-photo.mk-zoomed { display: grid; place-items: start; overflow: auto; overscroll-behavior: contain; touch-action: auto; }
+.mk-photo.mk-zoomed .mk-photo-img { position: static; width: auto; height: auto; max-width: none; max-height: none;
+  margin: auto; object-fit: initial; cursor: grab; }
+.mk-photo.mk-panning .mk-photo-img { cursor: grabbing; }
+
+/* The grid's highlight: the item the arrow keys are on. It stays while a viewer is open over the grid. */
+[data-mk-current] { outline: 3px solid var(--mk-accent, #f2c14e); outline-offset: -3px; }
+[data-mk-current]:focus { outline: 3px solid var(--mk-accent, #f2c14e); outline-offset: -3px; }
+[data-mk-current]:focus:not(:focus-visible) { outline-color: color-mix(in srgb, var(--mk-accent, #f2c14e) 55%, transparent); }

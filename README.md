@@ -1,6 +1,6 @@
 # media-kit
 
-One video player and one slideshow for every app. Plain ES modules with no build and no
+One video player, one slideshow and one photo view for every app. Plain ES modules with no build and no
 dependencies, so a page with no bundler and a Vite app use the same files.
 
 - `player.js`, `player.css`: the player. A queue of videos in three stacked slots, with the next one
@@ -8,6 +8,8 @@ dependencies, so a page with no bundler and a Vite app use the same files.
   frame steps, scrub previews and fallback between sources.
 - `slideshow.js`, `slideshow.css`: plays a compilation of photos and trimmed clips full screen, with
   optional music. Clips play in the player, so every key works inside them.
+- `photo.js`, `photo.css`: a photo fitted to its box, full size to drag around, and arrow keys
+  that move a highlight through a grid of pictures.
 - `logic.js`: the pure rules (seek curve, loop points, speeds, codec check), tested under node.
 
 ## Put it in an app
@@ -136,3 +138,31 @@ uv run --with playwright python test/browser_test.py   # headless Chrome, genera
 
 `demo/make-media.sh` makes the test clips with ffmpeg. Open `demo/index.html` through any server
 that answers range requests; `?embed` shows one item in a box, `?show` a slideshow.
+
+## The photo view and grid keys
+
+```js
+import { createPhotoView, gridKeys, PHOTO_KEYS, GRID_KEYS } from "./vendor/media-kit/photo.js";
+
+const view = createPhotoView(box, {
+  active: () => viewerIsOpen,   // keys only act while this is true
+  onChange: (zoomed) => {},     // fit (false) or full size (true)
+});
+view.show(url, { alt, fullSrc });   // fitted; fullSrc, if given, loads when going to full size
+view.toggle(); view.fit(); view.full(); view.clear(); view.zoomed;
+
+const grid = gridKeys(container, { item: ".tile", active: () => !viewerIsOpen, more: loadMore });
+grid.mark(tile);   // put the highlight on an item, e.g. the one last open
+```
+
+- **Fit** fills the box with the photo's shape kept. The box is the app's: size it with the layout
+  (beside a side panel, say) and the fit follows.
+- **Space, F or Z**, or a click, switches to full size at the spot under the pointer. Drag with the
+  mouse or scroll to move around; the same again goes back to fit. A double-click is left to the app:
+  a single click waits for it.
+- **Grid keys**: ← → ↑ ↓ move the highlight by where items sit on screen, so square tiles and rows
+  of mixed widths both work. Enter opens. The highlight is `[data-mk-current]`, drawn in
+  `--mk-accent`, and stays while a viewer is open over the grid.
+- ← → are left to the app while a photo is open. Keys are ignored while someone types, and a key
+  either one handles is `preventDefault`ed, so the app's own handler can check `defaultPrevented`.
+- `PHOTO_KEYS` and `GRID_KEYS` hold the keys for an app's help sheet.

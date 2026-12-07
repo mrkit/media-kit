@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>media-kit photo demo</title>
+<link rel="stylesheet" href="../photo.css">
+<style>
+  html, body { margin: 0; background: #111; color: #eee; font: 15px system-ui, sans-serif; }
+  :root { --mk-accent: #f2c14e; }
+  #grid { display: flex; flex-wrap: wrap; gap: 4px; padding: 12px; }
+  .tile { height: 140px; padding: 0; border: 0; background: #222; border-radius: 3px; overflow: hidden; cursor: pointer; }
+  .tile img { height: 100%; display: block; }
+  #viewer { position: fixed; inset: 0; background: #000; display: grid; grid-template-columns: 1fr; }
+  #viewer.panel { grid-template-columns: 1fr 300px; }
+  #side { display: none; background: #1b1b1b; padding: 16px; }
+  #viewer.panel #side { display: block; }
+  #photo { min-width: 0; min-height: 0; }
+</style>
+</head>
+<body>
+<p style="padding: 0 12px">Arrow keys move the highlight; Enter opens. In the viewer: Space, F or Z fit or full size, drag to move, D the side panel, ← → move, Esc close.</p>
+<div id="grid"></div>
+<div id="viewer" hidden><div id="photo"></div><aside id="side">Details panel</aside></div>
+<script type="module">
+import { createPhotoView, gridKeys } from "../photo.js";
+const srcs = Array.from({ length: 18 }, (_, i) => `media/${i % 2 ? "p2" : "p1"}.jpg`);
+const grid = document.getElementById("grid"), viewer = document.getElementById("viewer");
+srcs.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.className = "tile"; b.dataset.i = i; b.innerHTML = `<img src="${s}" alt="">`;
+  b.onclick = () => open(i);
+  grid.append(b);
+});
+const view = createPhotoView(document.getElementById("photo"), { active: () => !viewer.hidden, onChange: (z) => mkLog.push(["zoom", z]) });
+const keys = gridKeys(grid, { item: ".tile", active: () => viewer.hidden });
+let at = -1;
+window.mkLog = [];
+function open(i) { at = i; viewer.hidden = false; view.show(srcs[i]); }
+function close() { viewer.hidden = true; view.clear(); keys.mark(grid.children[at]); }
+document.addEventListener("keydown", (e) => {
+  if (viewer.hidden || e.defaultPrevented) return;
+  if (e.key === "Escape") close();
+  else if (e.key === "ArrowRight" && at < srcs.length - 1) open(at + 1);
+  else if (e.key === "ArrowLeft" && at > 0) open(at - 1);
+  else if (e.key === "d") viewer.classList.toggle("panel");
+});
+Object.assign(window, { view, keys });
+</script>
+</body>
+</html>
