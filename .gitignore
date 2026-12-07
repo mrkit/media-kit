@@ -3,3 +3,4 @@ node_modules/
 __pycache__/
 test/last-run.png
 NEXT_ACTIONS.md
+.impeccable/
