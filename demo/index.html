@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>media-kit demo</title>
+<link rel="stylesheet" href="../player.css">
+<link rel="stylesheet" href="../slideshow.css">
+<style>
+  html, body { margin: 0; height: 100%; background: #000; }
+  #player { position: fixed; inset: 0; }
+  #embedded { width: 640px; height: 360px; margin: 24px; }
+  body.embed #player { display: none; }
+  body:not(.embed) #embedded { display: none; }
+</style>
+</head>
+<body>
+<div id="player"></div>
+<div id="embedded"></div>
+<script type="module">
+import { createPlayer } from "../player.js";
+import { playShow } from "../slideshow.js";
+
+// ?embed: one item inside a box, no queue, as a photo viewer would use it.
+const embed = new URLSearchParams(location.search).has("embed");
+document.body.classList.toggle("embed", embed);
+const items = [
+  { id: "a", title: "Test pattern, 60 fps", duration: 12, fps: 60, width: 1280, height: 720,
+    // The first source is missing on purpose: the player moves on to the next one.
+    sources: [{ kind: "light", url: "media/missing.mp4" }, { kind: "direct", url: "media/a.mp4" }],
+    cues: "media/a.vtt", sprite: "media/a-sprite.jpg",
+    markers: [{ at: 3 }, { at: 6, end: 8, kind: "high" }] },
+  { id: "b", title: "Bars, portrait, 30 fps", src: "media/b.mp4", duration: 8, fps: 30, width: 720, height: 1280 },
+  { id: "c", title: "WebM, 24 fps", src: "media/c.webm", duration: 6, fps: 24, width: 640, height: 480 },
+];
+const log = (window.mkLog = []);
+const player = createPlayer(document.getElementById(embed ? "embedded" : "player"), {
+  queue: !embed,
+  mediaTitle: "media-kit",
+  keys: [["1–5, 0", "Rate, or clear"], ["Enter", "Details"]],
+  hooks: {
+    rate: (item, n, p) => { item.rating = n; log.push(["rate", item.id, n]); p.toast(n ? "★".repeat(n) : "Rating cleared"); },
+    hold: (item, p) => p.sheet(item.title, (body) => body.append(`Rated ${item.rating ?? "–"}. ${item.fps} fps.`)),
+    saveLoop: async (item, l) => { log.push(["saveLoop", item.id, l.in, l.out, l.remove]); return { id: "loop-1" }; },
+    current: (item) => log.push(["current", item?.id]),
+    leave: (why) => log.push(["leave", why]),
+  },
+});
+window.player = player;
+if (new URLSearchParams(location.search).has("show")) {
+  // ?show: a slideshow of two stills and a trimmed clip.
+  window.show = playShow([
+    { kind: "photo", src: "media/p1.jpg" },
+    { kind: "video", src: "media/a.mp4", duration: 12, fps: 60, start: 2, end: 4 },
+    { kind: "photo", src: "media/p2.jpg" },
+  ], { title: "Demo", photoSeconds: 1.5, onClose: (k) => log.push(["closed", k]) });
+} else player.open(embed ? [items[0]] : items, 0);
+</script>
+</body>
+</html>

@@ -1,0 +1,157 @@
+"""The player in headless Chrome, on generated clips (demo/make-media.sh).
+
+    python3 test/browser_test.py
+
+Needs Playwright for Python and Google Chrome installed (channel="chrome").
+"""
+import functools, http.server, os, socketserver, subprocess, sys, threading
+
+from playwright.sync_api import sync_playwright
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+subprocess.run([os.path.join(ROOT, "demo", "make-media.sh")], check=True, capture_output=True)
+
+class Quiet(http.server.SimpleHTTPRequestHandler):
+    """Static files with byte ranges, which a browser needs to seek in a video."""
+    def log_message(self, *a): pass
+
+    def send_head(self):
+        rng = self.headers.get("Range")
+        path = self.translate_path(self.path)
+        if not rng or not os.path.isfile(path):
+            return super().send_head()
+        size = os.path.getsize(path)
+        a, _, b = rng.replace("bytes=", "").partition("-")
+        start = int(a) if a else size - int(b)
+        end = int(b) if a and b else size - 1
+        end = min(end, size - 1)
+        f = open(path, "rb")
+        f.seek(start)
+        self.send_response(206)
+        self.send_header("Content-Type", self.guess_type(path))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Range", f"bytes {start}-{end}/{size}")
+        self.send_header("Content-Length", str(end - start + 1))
+        self.end_headers()
+        self._left = end - start + 1
+        return f
+
+    def copyfile(self, src, dst):
+        left = getattr(self, "_left", None)
+        if left is None:
+            return super().copyfile(src, dst)
+        while left > 0:
+            chunk = src.read(min(65536, left))
+            if not chunk:
+                break
+            try:
+                dst.write(chunk)
+            except (BrokenPipeError, ConnectionResetError):
+                break
+            left -= len(chunk)
+
+socketserver.ThreadingTCPServer.allow_reuse_address = True
+socketserver.ThreadingTCPServer.daemon_threads = True
+srv = socketserver.ThreadingTCPServer(("127.0.0.1", 0), functools.partial(Quiet, directory=ROOT))
+threading.Thread(target=srv.serve_forever, daemon=True).start()
+BASE = f"http://127.0.0.1:{srv.server_address[1]}/demo/index.html"
+
+failures = []
+def check(name, ok, detail=""):
+    print(("ok   " if ok else "FAIL ") + name + (f"  ({detail})" if detail and not ok else ""))
+    if not ok: failures.append(name)
+
+with sync_playwright() as pw:
+    b = pw.chromium.launch(channel="chrome", args=["--autoplay-policy=no-user-gesture-required"])
+    page = b.new_page(viewport={"width": 1280, "height": 720})
+    errors = []
+    page.on("pageerror", lambda e: errors.append(str(e)))
+    page.on("console", lambda m: m.type == "error" and "missing.mp4" not in m.text and "404" not in m.text and errors.append(m.text))
+    page.goto(BASE)
+    js = page.evaluate
+    page.wait_for_function("player.time > 1", timeout=15000)
+    check("falls back past a missing source and plays", js("player.kind") == "direct" and js("!player.video.paused"))
+
+    t = js("player.time"); page.keyboard.press("l"); page.wait_for_timeout(150)
+    check("L skips forward 3 s", 2.5 < js("player.time") - t < 4, js("player.time") - t)
+    t = js("player.time"); page.keyboard.press("j"); page.wait_for_timeout(150)
+    check("J skips back 3 s", -3.6 < js("player.time") - t < -2.4, js("player.time") - t)
+
+    page.keyboard.press("k"); page.wait_for_timeout(100)
+    check("K pauses", js("player.video.paused"))
+    t = js("player.time"); page.keyboard.press("."); page.wait_for_timeout(250)
+    check("period steps one frame at 60 fps", abs(js("player.time") - t - 1 / 60) < 0.01, js("player.time") - t)
+    page.keyboard.down("k"); page.keyboard.press("j"); page.keyboard.up("k"); page.wait_for_timeout(250)
+    check("K held with J steps back a frame", abs(js("player.time") - t) < 0.01, js("player.time") - t)
+
+    page.keyboard.press("Shift+Period"); page.wait_for_timeout(50)
+    check("> goes to 2x", js("player.speed") == 2)
+    page.keyboard.press("Shift+Comma"); page.keyboard.press("Shift+Comma"); page.wait_for_timeout(50)
+    check("< twice goes to half speed, sound off", js("player.speed") == 0.5 and js("player.video.muted"))
+    check("60 fps at a quarter is marked choppy, at half is not",
+          js("[...document.querySelectorAll('.mk-chip')].map(c => c.classList.contains('choppy')).join()") == "false,false,false,true,true")
+
+    js("player.seek(2)"); page.wait_for_timeout(200); page.keyboard.press("i")
+    js("player.seek(4)"); page.wait_for_timeout(200); page.keyboard.press("o")
+    lp = js("player.loop")
+    check("I and O set a loop", lp and abs(lp["in"] - 2) < 0.1 and abs(lp["out"] - 4) < 0.1, lp)
+    page.keyboard.press("s"); page.wait_for_timeout(100)
+    check("S saves the loop through the host", js("mkLog.some(l => l[0] === 'saveLoop')") and js("player.loop.id") == "loop-1")
+    page.keyboard.press("x")
+    check("X clears the loop", js("player.loop") is None)
+
+    page.keyboard.press("3")
+    check("number keys rate through the host", js("JSON.stringify(mkLog.filter(l => l[0] === 'rate'))") == '[["rate","a",3]]')
+
+    page.keyboard.press("Enter"); page.wait_for_timeout(100)
+    check("Enter opens the host's card", js("!!document.querySelector('.mk-sheet')"))
+    page.keyboard.press("j")
+    check("player keys wait while a card is open", js("player.modal"))
+    page.keyboard.press("Escape"); page.wait_for_timeout(100)
+    check("Escape closes the card", not js("!!document.querySelector('.mk-sheet')") and not js("player.modal"))
+
+    page.mouse.move(640, 700); page.wait_for_timeout(100)
+    bar = page.locator(".mk-bar").bounding_box()
+    page.mouse.move(bar["x"] + bar["width"] * 0.5, bar["y"] + bar["height"] / 2)
+    page.mouse.down(); page.mouse.move(bar["x"] + bar["width"] * 0.6, bar["y"] + bar["height"] / 2, steps=4); page.wait_for_timeout(300)
+    check("scrubbing shows a sprite frame", js("document.querySelector('.mk-preview').classList.contains('has-img')"))
+    page.mouse.up(); page.wait_for_timeout(200)
+    check("letting go seeks to the point", abs(js("player.time") - 7.2) < 0.4, js("player.time"))
+
+    page.keyboard.press("ArrowDown"); page.wait_for_timeout(600)
+    check("down arrow moves to the next item", js("player.entry.id") == "b" and js("player.index") == 1)
+    page.wait_for_function("player.time > 0.3", timeout=8000)
+    check("the next item plays", not js("player.video.paused"))
+    page.keyboard.press("ArrowUp"); page.wait_for_timeout(300)
+    check("up arrow goes back", js("player.entry.id") == "a")
+    page.keyboard.press("f"); page.wait_for_timeout(300)
+    check("F asks for full screen", js("!!document.fullscreenElement"))
+    page.keyboard.press("Escape"); page.wait_for_timeout(300)
+    page.screenshot(path=os.path.join(ROOT, "test", "last-run.png"))
+
+    # Embedded: one item in a box, no queue.
+    page.goto(BASE + "?embed")
+    page.wait_for_function("player.time > 0.5", timeout=15000)
+    page.keyboard.press("ArrowDown"); page.wait_for_timeout(200)
+    check("embedded: no queue, down arrow does nothing", js("player.index") == 0)
+    page.keyboard.press("Escape")
+    check("embedded: Escape asks the host to leave", js("mkLog.some(l => l[0] === 'leave' && l[1] === 'escape')"))
+    # Slideshow: a still, a trimmed clip in the player, a still, then it closes.
+    page.goto(BASE + "?show")
+    page.wait_for_timeout(300)
+    check("slideshow: starts on the first still", js("show.index") == 0 and js("!!document.querySelector('.mk-show-layer.on img')"))
+    page.wait_for_function("show.index === 1", timeout=5000)
+    page.wait_for_function("show.player.time > 2.2", timeout=8000)
+    check("slideshow: the clip starts at its trim start", 2 <= js("show.player.time") < 4)
+    page.wait_for_function("show.index === 2", timeout=8000)
+    check("slideshow: the clip ends at its trim end and the show moves on", True)
+    page.keyboard.press("ArrowLeft"); page.wait_for_timeout(200)
+    check("slideshow: left arrow goes back", js("show.index") == 1)
+    page.keyboard.press("Escape"); page.wait_for_timeout(200)
+    check("slideshow: Escape closes it", not js("!!document.querySelector('.mk-show')") and js("mkLog.some(l => l[0] === 'closed')"))
+    check("no page errors", not errors, errors[:3])
+    b.close()
+
+srv.shutdown()
+print(f"\n{len(failures)} failed" if failures else "\nall checks passed")
+sys.exit(1 if failures else 0)

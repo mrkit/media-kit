@@ -1,0 +1,138 @@
+# media-kit
+
+One video player and one slideshow for every app. Plain ES modules with no build and no
+dependencies, so a page with no bundler and a Vite app use the same files.
+
+- `player.js`, `player.css`: the player. A queue of videos in three stacked slots, with the next one
+  loaded before you swipe to it. Gestures for touch, keys for a keyboard, loops, slow motion,
+  frame steps, scrub previews and fallback between sources.
+- `slideshow.js`, `slideshow.css`: plays a compilation of photos and trimmed clips full screen, with
+  optional music. Clips play in the player, so every key works inside them.
+- `logic.js`: the pure rules (seek curve, loop points, speeds, codec check), tested under node.
+
+## Put it in an app
+
+Each app keeps a pinned copy, never edited in place:
+
+```sh
+~/Desktop/Coding/media-kit/install.sh path/to/app/static/vendor/media-kit
+~/Desktop/Coding/media-kit/install.sh --check path/to/app/static/vendor/media-kit   # in the app's tests
+```
+
+`install.sh` refuses to run from uncommitted changes. It writes `MEDIA-KIT.txt` with the version
+and a checksum per file, which `--check` verifies. To change the player, change it here, test,
+tag, push, then install into each app.
+
+## The player
+
+```js
+import { createPlayer } from "./vendor/media-kit/player.js";
+
+const player = createPlayer(document.getElementById("player"), {
+  queue: true,                 // up/down swipes and ↑ ↓ move through the list; false for one item in a box
+  describe: (entry) => ({      // what the player needs to know about an entry of yours
+    id, title, subtitle,
+    sources: [{ kind: "light", url }, { kind: "direct", url }, { kind: "transcode", url, seekable: false }],
+    // or src: "url" for a single source
+    poster, duration, fps, width, height,
+    start, end,                // play only this part (a trim), or start at a resume point
+    markers: [{ at, end, kind, id }],   // ticks and bands on the bar; kind "high"/"peak" draws in the accent
+    snaps: [seconds],          // extra points loop handles snap to
+    cues, sprite,              // WebVTT thumbnail track and its sprite sheet, for scrub previews
+  }),
+  hooks: { /* see below */ },
+  settings,                    // { get(key), set(key, value) }; default localStorage "media-kit"
+  toast, sheet,                // your own toast(text, action, onAction, ms) and sheet(title, build, {onclose})
+  keys: [["H", "Hide"]],       // your rows for the ? sheet
+  skipKeys: ["ArrowLeft"],     // player keys to leave to you
+  mediaTitle: "App name",      // shown on the lock screen instead of the item's title
+  appFullscreen,               // { toggle(), active() } for a native shell that fills its own window
+  active: () => true,          // the player's keys listen only while this is true
+});
+player.open(listOrEntries, index);
+```
+
+A list is an array, or `{ entries, more(), done, loading, listeners: Set, label }` for paging.
+
+**Hooks** (all optional; each gets the player as its last argument):
+
+| Hook | When |
+|---|---|
+| `current(entry)` | an item becomes current |
+| `tick(entry, t)`, `seek(entry, t)`, `pause(entry)` | progress, for play counts and resume points |
+| `leaveItem(entry, t)` | the player moves away from an item |
+| `ended(entry)` | an item ends; return `true` to handle it, else the queue moves on |
+| `rate(entry, n)` | number keys 0–5 |
+| `hold(entry)` | a long press, the More button or Enter; open a card with `player.sheet()` |
+| `saveLoop(entry, { in, out, id, speed, remove })` | S or the bookmark button; return `{ id }` |
+| `slow(entry, kind)` | before slow motion; swap sources with `player.setSources()`, or return `false` |
+| `failed(entry)` | no source plays; return `[label, action]` for the toast |
+| `key(e)` | any key, before the player's; return `true` to claim it |
+| `decorate(slotEl, entry)` | a slot is loaded (rotation, labels) |
+| `turned(entry)` | degrees the host has turned the picture, for fitting controls |
+| `arrange(list, from)` | reorder what comes after `from` (for example by orientation) |
+| `leave(why)` | Escape, the back button, or a swipe down with no queue |
+| `source(entry)`, `loop(entry, loop)`, `paint(entry)`, `muted(m)` | repaint your own controls |
+
+**The player object:** `open, jump, go, play, pause, toggle, seek, skip, frameStep, show, toast,
+sheet, keysSheet, fullscreen, setMuted, setVolume, setSpeed, stepSpeed, setPoint, clearLoop,
+loopStretch, saveLoop, setSources, hold(on), refresh, redecorate, listChanged, settingChanged,
+setVisible, unload, destroy, addControls(where, ...els)`, and the getters `entry, index, list, video,
+slot, kind, seekable, time, duration, speed, loop, muted, modal, visible, scrubbing`.
+
+### Keys
+
+| Key | Does |
+|---|---|
+| Space or K | Play or pause |
+| J L | Back or forward 3 s |
+| K held with J or L, or , . | One frame back or forward |
+| ← → | Back or forward 7 s |
+| ↑ ↓ | Previous or next video (with a queue) |
+| Shift-, Shift-. | Slower or faster: 2×, 1×, ½×, ¼×, ⅛×; below 1× the sound is off |
+| I O | Loop start and end; X clears; / plays from the start |
+| [ ] then Option-, Option-. | Choose a loop handle, move it one frame |
+| 0–5 | Rate (through `hooks.rate`) |
+| S | Save the loop (through `hooks.saveLoop`) |
+| Enter | The host's card (through `hooks.hold`) |
+| + − M | Volume, sound on or off |
+| F | Full screen |
+| ? | All keys |
+
+A speed is marked "choppy" when frame rate × speed falls under 24 pictures a second.
+
+### Gestures
+
+Tap pauses or plays and shows the controls. Sideways drags seek, fine at first and faster further
+out. Up and down on one side changes the volume (through Web Audio, since iOS ignores a page's
+volume); on the other side it moves through the queue. A long press opens the host's card.
+Dragging the bar scrubs with sprite previews. A loop's handles snap to markers; holding still
+turns snapping off, and sliding up from the bar slows the drag for fine trims.
+
+### Theme
+
+Set `--mk-accent`, `--mk-on-accent`, `--mk-text`, `--mk-muted` on the player or a parent. Set
+`--mk-top`, `--mk-bottom`, `--mk-left` and `--mk-right` to `0px` when the player sits inside a page
+rather than filling the screen.
+
+## The slideshow
+
+```js
+import { playShow } from "./vendor/media-kit/slideshow.js";
+playShow(items, { title, photoSeconds: 3, fadeMs: 500, start: 0, music: "song.m4a",
+  photoUrl: (x) => x.src, describe: (x) => ({ src, duration, fps, start: x.in, end: x.out }),
+  onClose: (index) => {} });
+```
+
+Photos hold with a slow push-in and fade into the next. Clips play their trimmed part. ← → move,
+Space pauses, Esc closes.
+
+## Tests
+
+```sh
+node --test test/logic.test.mjs
+uv run --with playwright python test/browser_test.py   # headless Chrome, generated clips only
+```
+
+`demo/make-media.sh` makes the test clips with ffmpeg. Open `demo/index.html` through any server
+that answers range requests; `?embed` shows one item in a box, `?show` a slideshow.

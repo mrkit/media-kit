@@ -1,0 +1,173 @@
+/* media-kit player. Theme it with the --mk-* variables on .mk or any parent:
+   --mk-accent (played part, chips, handles), --mk-on-accent, --mk-text, --mk-muted, --mk-ease.
+   Safe areas default to the device's; a host inside a page can set them to 0. */
+.mk {
+  --mk-accent: #f4d58d;
+  --mk-on-accent: #1d1503;
+  --mk-text: #e8f3f6;
+  --mk-muted: rgba(232, 243, 246, 0.62);
+  --mk-track: rgba(232, 243, 246, 0.22);
+  --mk-ease: cubic-bezier(0.23, 1, 0.32, 1);
+  --mk-top: env(safe-area-inset-top, 0px);
+  --mk-bottom: env(safe-area-inset-bottom, 0px);
+  --mk-left: env(safe-area-inset-left, 0px);
+  --mk-right: env(safe-area-inset-right, 0px);
+  position: relative; overflow: hidden; background: #000; color: var(--mk-text);
+  font: 16px/1.35 -apple-system, BlinkMacSystemFont, "SF Pro Text", system-ui, "Segoe UI", sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; container-type: size;
+}
+.mk *, .mk *::before, .mk *::after { box-sizing: border-box; }
+.mk button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+.mk [hidden] { display: none !important; }
+.mk :focus-visible { outline: 2px solid var(--mk-accent); outline-offset: 2px; }
+.mk-icon { display: block; flex: none; }
+.mk-iconbtn { width: 44px; height: 44px; display: grid; place-items: center; flex: none; border-radius: 12px; transition: transform 140ms var(--mk-ease); }
+.mk-iconbtn:active { transform: scale(0.97); }
+.mk-btn { height: 44px; padding: 0 18px; border-radius: 12px; background: rgba(255, 255, 255, 0.12); font-weight: 600; }
+
+/* --- slots */
+.mk-pager { position: absolute; inset: 0; touch-action: none; will-change: transform; }
+.mk-slot { position: absolute; inset: 0; background: #000; will-change: transform; contain: strict; }
+.mk-slot.empty { visibility: hidden; }
+.mk-slot .mk-poster, .mk-slot video { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
+/* The still stays up until the video has a frame, then goes, so a rotated file never shows the still around it. */
+.mk-slot video { opacity: 0; }
+.mk-slot.ready video { opacity: 1; }
+.mk-slot.ready .mk-poster { visibility: hidden; }
+.mk-slot-msg { position: absolute; left: 24px; right: 24px; bottom: 28%; text-align: center; font-size: 15px; display: none; }
+.mk-slot.failed .mk-slot-msg { display: block; }
+.mk-slot.failed video { opacity: 0; }
+/* Turned items: hooks.decorate sets data-rot="90|180|270" on the slot. A quarter turn swaps the box's sides. */
+.mk-slot[data-rot="90"] :is(.mk-poster, video), .mk-slot[data-rot="270"] :is(.mk-poster, video) {
+  inset: auto; left: 50%; top: 50%; width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(calc(var(--rot, 90) * 1deg));
+}
+.mk-slot[data-rot="90"] { --rot: 90; }
+.mk-slot[data-rot="270"] { --rot: 270; }
+.mk-slot[data-rot="180"] :is(.mk-poster, video) { transform: rotate(180deg); }
+
+/* --- the controls. No dim over the picture: a shadow on each control keeps it readable. */
+.mk-hud { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; }
+.mk-hud .mk-top > *, .mk-hud .mk-bottom > * { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7)); }
+.mk-hud > * { position: relative; }
+.mk-top { display: flex; align-items: center; gap: 2px; padding: calc(var(--mk-top) + 6px) calc(var(--mk-right) + 8px) 0 calc(var(--mk-left) + 8px); }
+.mk-top > *, .mk-mid > *, .mk-bottom > * { opacity: 0; transition: opacity 180ms ease, transform 140ms var(--mk-ease); }
+.mk-hud.on .mk-top > *, .mk-hud.on .mk-mid > *, .mk-hud.on .mk-bottom > * { opacity: 1; pointer-events: auto; }
+.mk-extra { display: contents; }
+.mk-hud.on .mk-extra > * { opacity: 1; pointer-events: auto; }
+.mk-titles { flex: 1; min-width: 0; padding: 0 6px; }
+.mk-titles h1 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-titles p { margin: 0; font-size: 13px; color: var(--mk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mk-mid { display: flex; align-items: center; justify-content: center; gap: 28px; }
+.mk-playbtn { width: 84px; height: 84px; border-radius: 50%; }
+.mk-bottom { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 calc(var(--mk-right) + 8px) calc(var(--mk-bottom) + 46px) calc(var(--mk-left) + 16px); }
+.mk-time { font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 500; margin-right: auto; }
+.mk-loop-armed .mk-time, .mk-looping .mk-time { display: none; }
+
+/* --- the bar: unseen while watching; a line with the controls; a handle while scrubbing. Its target is 44 pt tall. */
+.mk-bar { position: absolute; left: calc(var(--mk-left) + 16px); right: calc(var(--mk-right) + 16px); bottom: calc(var(--mk-bottom) + 2px); height: 44px; touch-action: none; cursor: pointer; }
+.mk-track { position: absolute; left: 0; right: 0; bottom: 14px; height: 6px; border-radius: 3px; background: var(--mk-track); overflow: hidden; transform: scaleY(0.34); opacity: 0; transition: transform 160ms var(--mk-ease), opacity 160ms ease; }
+.mk-controls .mk-track, .mk-scrubbing .mk-track { transform: scaleY(0.67); opacity: 1; }
+.mk-seeking .mk-track, .mk-trimming .mk-track { opacity: 1; }
+.mk-scrubbing .mk-track { transform: scaleY(1); }
+.mk-played, .mk-buffered { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); }
+.mk-buffered { background: rgba(232, 243, 246, 0.3); }
+.mk-played { background: var(--mk-accent); }
+.mk-marks i { position: absolute; top: 0; bottom: 0; width: 3px; margin-left: -1.5px; background: var(--mk-text); }
+.mk-marks b { position: absolute; top: 0; bottom: 0; background: rgba(232, 243, 246, 0.42); }
+.mk-marks u { position: absolute; top: 0; bottom: 0; background: var(--mk-accent); opacity: 0.45; }
+.mk-marks u.peak { opacity: 1; }
+.mk-knob { position: absolute; left: -8px; bottom: 9px; width: 16px; height: 16px; pointer-events: none; }
+.mk-knob::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--mk-accent); transform: scale(0.6); opacity: 0; transition: transform 160ms var(--mk-ease), opacity 160ms ease; }
+.mk-controls .mk-knob::after { opacity: 1; transform: scale(0.75); }
+.mk-scrubbing .mk-knob::after { opacity: 1; transform: scale(1.15); }
+/* A wait longer than 700 ms: a band moves along the bar. Nothing spins over the picture. */
+.mk-track::after { content: ""; position: absolute; inset: 0; width: 30%; background: var(--mk-text); opacity: 0; }
+.mk-buffering .mk-track { opacity: 1; }
+.mk-buffering .mk-track::after { opacity: 0.8; animation: mk-sweep 1s linear infinite; }
+@keyframes mk-sweep { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
+/* With a mouse, the bar shows only while the pointer is near the bottom. */
+@media (hover: hover) and (pointer: fine) {
+  .mk .mk-bar, .mk .mk-loopnote { transition: opacity 160ms ease; }
+  .mk:not(.mk-nearbottom):not(.mk-scrubbing):not(.mk-trimming) .mk-bar,
+  .mk:not(.mk-nearbottom):not(.mk-scrubbing):not(.mk-trimming) .mk-loopnote { opacity: 0; }
+  .mk.mk-nearbottom:not(.mk-controls):not(.mk-scrubbing) .mk-track { opacity: 0.7; }
+}
+
+.mk-preview { position: absolute; left: 0; bottom: calc(var(--mk-bottom) + 58px); display: flex; flex-direction: column; align-items: center; gap: 6px; opacity: 0; pointer-events: none; transition: opacity 120ms ease; }
+.mk-scrubbing .mk-preview { opacity: 1; }
+.mk-preview-img { display: none; border-radius: 8px; outline: 1px solid rgba(232, 243, 246, 0.25); }
+.mk-preview.has-img .mk-preview-img { display: block; }
+.mk-preview span { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; padding: 3px 9px; border-radius: 8px; background: rgba(0, 0, 0, 0.72); }
+.mk-preview .mk-hint { display: none; font-size: 12px; color: var(--mk-text); background: rgba(0, 0, 0, 0.6); padding: 2px 8px; border-radius: 8px; }
+.mk-trimming:not(.mk-finescrub) .mk-preview .mk-hint { display: block; }
+.mk-finescrub .mk-preview { bottom: auto; top: 18%; }
+
+/* --- loops */
+.mk-loopbtn { height: 44px; min-width: 44px; padding: 0 8px; display: inline-flex; align-items: center; justify-content: center; gap: 4px; border-radius: 12px; touch-action: none; }
+.mk-loopbtn .mk-count { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 12px; text-align: center; }
+.mk-loop-armed .mk-loopbtn, .mk-looping .mk-loopbtn, .mk-savebtn.is-saved { color: var(--mk-accent); }
+.mk-loopnote { font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--mk-accent); padding-right: 4px; white-space: nowrap; margin-right: auto; }
+.mk-savebtn { display: none; }
+.mk-looping .mk-savebtn { display: grid; }
+.mk-savebtn.is-saved path { fill: currentColor; }
+.mk-looprange { position: absolute; inset: 0; transform-origin: left; transform: scaleX(0); background: rgba(232, 243, 246, 0.5); }
+.mk-handle { position: absolute; left: -22px; bottom: 0; width: 44px; height: 44px; pointer-events: none; opacity: 0; transition: opacity 160ms ease; }
+.mk-handle::after { content: ""; position: absolute; left: 20px; bottom: 5px; width: 4px; height: 24px; border-radius: 2px; background: var(--mk-accent); outline: 1.5px solid rgba(0, 0, 0, 0.55); transition: transform 140ms var(--mk-ease); }
+.mk-loop-armed.mk-controls .mk-handle, .mk-looping.mk-controls .mk-handle, .mk-loop-armed.mk-scrubbing .mk-handle, .mk-looping.mk-scrubbing .mk-handle { opacity: 1; }
+.mk-trimming .mk-handle::after { transform: scaleY(1.25); }
+.mk-nosnap .mk-handle::after { background: var(--mk-text); }
+.mk-finescrub .mk-handle::after { transform: scaleY(1.4); background: var(--mk-text); }
+.mk-nudge { position: absolute; left: 0; bottom: calc(var(--mk-bottom) + 150px); display: flex; align-items: center; gap: 4px; padding: 0 4px; border-radius: 26px; background: rgba(0, 0, 0, 0.6); opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
+.mk-nudging.mk-controls:not(.mk-scrubbing) .mk-nudge { opacity: 1; pointer-events: auto; }
+.mk-nudgebtn { width: 44px; height: 44px; border-radius: 22px; display: grid; place-items: center; }
+.mk-nudgewhich { min-width: 52px; height: 44px; padding: 0 6px; font-size: 14px; font-weight: 600; color: var(--mk-accent); }
+
+/* --- speed */
+.mk-speedbtn { height: 44px; min-width: 44px; padding: 0 6px; font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; border-radius: 12px; text-align: center; }
+.mk-speedbtn.on { color: var(--mk-accent); }
+.mk-speeds { position: absolute; right: calc(var(--mk-right) + 12px); bottom: calc(var(--mk-bottom) + 96px); display: none; align-items: center; gap: 6px; opacity: 0; transition: opacity 180ms ease; }
+.mk-speeds.open { display: flex; }
+.mk-hud.on .mk-speeds { opacity: 1; pointer-events: auto; }
+.mk-scrubbing .mk-speeds { opacity: 0; }
+.mk-fps { font-size: 13px; font-variant-numeric: tabular-nums; padding-right: 4px; }
+.mk-chip { height: 44px; min-width: 52px; padding: 0 12px; border-radius: 22px; background: rgba(0, 0, 0, 0.6); font-size: 16px; font-weight: 600; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.mk-chip.on { background: var(--mk-accent); color: var(--mk-on-accent); }
+.mk-chip small { display: none; font-size: 10px; font-weight: 500; opacity: 0.75; }
+.mk-chip.choppy small { display: block; }
+
+/* --- volume, the hold ring, the empty state */
+.mk-vol { position: absolute; left: calc(var(--mk-left) + 18px); top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 10px 8px; border-radius: 18px; background: rgba(0, 0, 0, 0.55); opacity: 0; pointer-events: none; transition: opacity 160ms ease; }
+.mk-vol.on { opacity: 1; }
+.mk-vol-right .mk-vol { left: auto; right: calc(var(--mk-right) + 18px); }
+.mk-vol-track { position: relative; width: 6px; height: 140px; border-radius: 3px; background: var(--mk-track); overflow: hidden; }
+.mk-vol-fill { position: absolute; inset: 0; background: var(--mk-text); transform-origin: bottom; transform: scaleY(0); }
+.mk-vol-pct { font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; min-width: 26px; text-align: center; }
+.mk-vol-icon { display: grid; place-items: center; }
+.mk-holdring { position: absolute; left: 0; top: 0; width: 64px; height: 64px; margin: -32px 0 0 -32px; pointer-events: none; opacity: 0; }
+.mk-holdring svg { transform: rotate(-90deg); }
+.mk-holdring circle { fill: none; stroke-width: 4; }
+.mk-holdring .bg { stroke: rgba(0, 0, 0, 0.35); }
+.mk-holdring .fg { stroke: var(--mk-text); stroke-linecap: round; stroke-dasharray: 163.4; stroke-dashoffset: 163.4; }
+.mk-holdring.on { opacity: 1; transition: opacity 80ms ease; }
+.mk-holdring.on .fg { stroke-dashoffset: 0; transition: stroke-dashoffset var(--fill, 300ms) linear; }
+.mk-empty { position: absolute; inset: 0; display: none; flex-direction: column; align-items: center; justify-content: center; gap: 16px; padding: 24px; text-align: center; background: #000; }
+.mk-empty.on { display: flex; }
+
+/* Controls in the black bars: lifted so their top meets the picture's lower edge. */
+.mk-in-bars .mk-bottom, .mk-in-bars .mk-bar, .mk-in-bars .mk-speeds, .mk-in-bars .mk-nudge, .mk-in-bars:not(.mk-finescrub) .mk-preview { translate: 0 calc(-1 * var(--mk-lift, 0px)); }
+
+/* --- defaults for hosts without their own toast and sheet */
+.mk-toast { position: fixed; left: 50%; bottom: calc(env(safe-area-inset-bottom, 0px) + 24px); transform: translate(-50%, 12px); z-index: 1000; display: flex; gap: 14px; align-items: center; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 14px; background: rgba(20, 22, 24, 0.94); color: #e8f3f6; font: 15px/1.3 system-ui, sans-serif; opacity: 0; pointer-events: none; transition: opacity 160ms ease, transform 160ms var(--mk-ease, ease); }
+.mk-toast.on { opacity: 1; transform: translate(-50%, 0); pointer-events: auto; }
+.mk-toast button { background: none; border: 0; color: #f4d58d; font: inherit; font-weight: 600; cursor: pointer; }
+.mk-sheet-wrap { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: end center; font: 15px/1.4 system-ui, sans-serif; color: #e8f3f6; }
+.mk-sheet-back { position: absolute; inset: 0; background: rgba(0, 0, 0, 0.5); }
+.mk-sheet { position: relative; width: min(560px, 100vw); max-height: 80vh; overflow: auto; background: #15191c; border-radius: 16px 16px 0 0; padding: 0 20px calc(env(safe-area-inset-bottom, 0px) + 20px); }
+.mk-sheet-head { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; padding: 12px 0; background: inherit; }
+.mk-sheet-head h2 { margin: 0; font-size: 17px; }
+.mk-sheet-head button { background: none; border: 0; color: inherit; cursor: pointer; width: 44px; height: 44px; display: grid; place-items: center; }
+.mk-keys { display: grid; grid-template-columns: max-content 1fr; gap: 8px 16px; margin: 0; font-size: 15px; }
+.mk-keys dt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.mk-keys dd { margin: 0; opacity: 0.7; }
+
+@media (prefers-reduced-motion: reduce) { .mk-holdring.on .fg { transition: none; stroke-dashoffset: 0; } }
