@@ -68,8 +68,17 @@ export function createPhotoView(root, opts = {}) {
     set(true);
     const go = () => requestAnimationFrame(() => place(fx, fy, at));
     if (fullSrc && img.getAttribute("src") !== fullSrc) {
-      img.addEventListener("load", go, { once: true });
-      img.src = fullSrc;
+      const keep = img.getAttribute("src"), want = fullSrc;
+      const done = () => { img.removeEventListener("load", done); img.removeEventListener("error", failed); go(); };
+      const failed = () => {   // the sharper copy would not load: stay on the one already showing
+        img.removeEventListener("load", done); img.removeEventListener("error", failed);
+        if (fullSrc === want) fullSrc = null;
+        img.src = keep;
+        img.addEventListener("load", go, { once: true });
+      };
+      img.addEventListener("load", done);
+      img.addEventListener("error", failed);
+      img.src = want;
     }
     go();
   }

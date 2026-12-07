@@ -177,6 +177,10 @@ with sync_playwright() as pw:
     check("photo: a click goes to full size", js("view.zoomed"))
     page.mouse.dblclick(400, 300); page.wait_for_timeout(450)
     check("photo: a double-click is left to the app", js("view.zoomed"))
+    page.keyboard.press("f"); page.wait_for_timeout(200)
+    page.evaluate("open(2)"); page.wait_for_timeout(400)   # photo 2 names a sharper copy that is missing
+    page.mouse.move(400, 300); page.keyboard.press("z"); page.wait_for_timeout(600)
+    check("photo: a missing sharper copy falls back to the one showing", js("at % 3") == 2 and js("view.zoomed") and js("view.img.naturalWidth > 0 && view.img.offsetWidth === view.img.naturalWidth"))
     page.keyboard.press("Escape"); page.wait_for_timeout(200)
     check("grid: closing puts the highlight back", js("document.activeElement.hasAttribute('data-mk-current')"))
     check("no page errors", not errors, errors[:3])

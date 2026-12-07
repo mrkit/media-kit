@@ -35,8 +35,10 @@ srcs.forEach((s, i) => {
 const view = createPhotoView(document.getElementById("photo"), { active: () => !viewer.hidden, onChange: (z) => mkLog.push(["zoom", z]) });
 const keys = gridKeys(grid, { item: ".tile", active: () => viewer.hidden });
 let at = -1;
+Object.defineProperty(window, "at", { get: () => at });
 window.mkLog = [];
-function open(i) { at = i; viewer.hidden = false; view.show(srcs[i]); }
+// Every third photo names a sharper copy that does not exist: full size falls back to the one showing.
+function open(i) { at = i; viewer.hidden = false; view.show(srcs[i], { fullSrc: i % 3 === 2 ? "media/missing.jpg" : undefined }); }
 function close() { viewer.hidden = true; view.clear(); keys.mark(grid.children[at]); }
 document.addEventListener("keydown", (e) => {
   if (viewer.hidden || e.defaultPrevented) return;
@@ -45,7 +47,7 @@ document.addEventListener("keydown", (e) => {
   else if (e.key === "ArrowLeft" && at > 0) open(at - 1);
   else if (e.key === "d") viewer.classList.toggle("panel");
 });
-Object.assign(window, { view, keys });
+Object.assign(window, { view, keys, open });
 </script>
 </body>
 </html>
