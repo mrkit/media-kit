@@ -3,7 +3,7 @@
 # Check that an app's copy is untouched:          ./install.sh --check <that folder>
 # The copy is never edited in the app. Change the kit, tag it, and install again.
 set -e
-FILES="player.js player.css logic.js slideshow.js slideshow.css"
+FILES="player.js player.d.ts player.css logic.js slideshow.js slideshow.d.ts slideshow.css"
 check=0
 [ "$1" = "--check" ] && { check=1; shift; }
 dest="$1"
