@@ -145,7 +145,8 @@ export function createPhotoView(root, opts = {}) {
 export function gridKeys(container, opts = {}) {
   const sel = opts.item || "[data-mk-item]";
   const active = opts.active || (() => !container.closest("[hidden]"));
-  const items = () => [...container.querySelectorAll(sel)];
+  // Only items on the page: an app may keep other views in the page, hidden.
+  const items = () => [...container.querySelectorAll(sel)].filter((el) => el.getClientRects().length > 0);
   let current = null;
 
   function mark(el, { scroll = true } = {}) {
