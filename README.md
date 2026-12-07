@@ -36,7 +36,7 @@ const player = createPlayer(document.getElementById("player"), {
     // or src: "url" for a single source
     poster, duration, fps, width, height,
     start, end,                // play only this part (a trim), or start at a resume point
-    markers: [{ at, end, kind, id }],   // ticks and bands on the bar; kind "high"/"peak" draws in the accent
+    markers: [{ at, end, kind, id, snap }],   // ticks and bands on the bar; kind "high"/"peak" draws in the accent; snap: false keeps loop handles off it
     snaps: [seconds],          // extra points loop handles snap to
     cues, sprite,              // WebVTT thumbnail track and its sprite sheet, for scrub previews
   }),

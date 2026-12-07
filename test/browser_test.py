@@ -100,6 +100,11 @@ with sync_playwright() as pw:
     page.keyboard.press("x")
     check("X clears the loop", js("player.loop") is None)
 
+    js("player.addControls('bottom', Object.assign(document.createElement('button'), {id: 'extra', textContent: 'Extra'}))")
+    js("player.show(false)"); page.wait_for_timeout(300)
+    check("a host's control hides with the controls", js("getComputedStyle(document.getElementById('extra')).opacity") == "0")
+    js("player.show(true)"); page.wait_for_timeout(300)
+    check("and shows with them", js("getComputedStyle(document.getElementById('extra')).opacity") == "1")
     page.keyboard.press("3")
     check("number keys rate through the host", js("JSON.stringify(mkLog.filter(l => l[0] === 'rate'))") == '[["rate","a",3]]')
 

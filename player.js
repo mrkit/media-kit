@@ -759,7 +759,7 @@ export function createPlayer(root, options = {}) {
     const d0 = cur.entry ? describe(cur.entry) : {};
     const pts = [0, durationOf(cur)];
     for (const m of d0.markers || []) {
-      if (loop?.id != null && m.id === loop.id) continue;
+      if (m.snap === false || (loop?.id != null && m.id === loop.id)) continue;
       pts.push(m.at);
       if (m.end != null) pts.push(m.end);
     }
@@ -886,7 +886,7 @@ export function createPlayer(root, options = {}) {
       const r = await hooks.saveLoop(entry, { in: mine.in, out: mine.out, id: mine.id, speed, remove: removing }, api);
       if (removing) mine.id = null;
       else { mine.id = r?.id ?? mine.id ?? true; mine.speed = speed; mine.dirty = false; }
-    } catch { toast("Could not save the loop."); }
+    } catch { toast(o.text?.saveFailed || "Could not save the loop."); }
     if (cur.entry === entry) paintMeta();
   }
 

@@ -1,6 +1,6 @@
 // Types for player.js, for TypeScript apps. The contract is in README.md.
 export type Source = { kind?: string; url: string; seekable?: boolean };
-export type Marker = { at: number; end?: number; kind?: string; id?: unknown };
+export type Marker = { at: number; end?: number; kind?: string; id?: unknown; snap?: boolean };
 export type Described = {
   id?: unknown; title?: string; subtitle?: string;
   src?: string; sources?: Source[]; poster?: string;
@@ -41,7 +41,7 @@ export type Options<E> = {
   mediaTitle?: string; appFullscreen?: { toggle(): void; active(): boolean }; active?: () => boolean;
   muted?: boolean; autoplay?: boolean; closeButton?: boolean; closeIcon?: string; closeLabel?: string;
   speeds?: number[]; skip?: number; skipJL?: number; smoothFps?: number; volumeGesture?: boolean; pip?: boolean; airplay?: boolean;
-  text?: Partial<Record<"failed" | "failedToast" | "empty" | "emptyAction" | "unreachable", string>>;
+  text?: Partial<Record<"failed" | "failedToast" | "empty" | "emptyAction" | "unreachable" | "saveFailed", string>>;
 };
 export interface Player<E = Described> {
   el: HTMLElement;

@@ -39,10 +39,10 @@
 .mk-slot.failed video { opacity: 0; }
 /* Turned items: hooks.decorate sets data-rot="90|180|270" on the slot. A quarter turn swaps the box's sides. */
 .mk-slot[data-rot="90"] :is(.mk-poster, video), .mk-slot[data-rot="270"] :is(.mk-poster, video) {
-  inset: auto; left: 50%; top: 50%; width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(calc(var(--rot, 90) * 1deg));
+  inset: auto; left: 50%; top: 50%; width: 100cqh; height: 100cqw; transform: translate(-50%, -50%) rotate(calc(var(--mk-rot, 90) * 1deg));
 }
-.mk-slot[data-rot="90"] { --rot: 90; }
-.mk-slot[data-rot="270"] { --rot: 270; }
+.mk-slot[data-rot="90"] { --mk-rot: 90; }
+.mk-slot[data-rot="270"] { --mk-rot: 270; }
 .mk-slot[data-rot="180"] :is(.mk-poster, video) { transform: rotate(180deg); }
 
 /* --- the controls. No dim over the picture: a shadow on each control keeps it readable. */
@@ -52,7 +52,9 @@
 .mk-top { display: flex; align-items: center; gap: 2px; padding: calc(var(--mk-top) + 6px) calc(var(--mk-right) + 8px) 0 calc(var(--mk-left) + 8px); }
 .mk-top > *, .mk-mid > *, .mk-bottom > * { opacity: 0; transition: opacity 180ms ease, transform 140ms var(--mk-ease); }
 .mk-hud.on .mk-top > *, .mk-hud.on .mk-mid > *, .mk-hud.on .mk-bottom > * { opacity: 1; pointer-events: auto; }
+/* A host's own controls (addControls) sit in .mk-extra and come and go with the rest. */
 .mk-extra { display: contents; }
+.mk-extra > * { opacity: 0; transition: opacity 180ms ease, transform 140ms var(--mk-ease); filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7)); }
 .mk-hud.on .mk-extra > * { opacity: 1; pointer-events: auto; }
 .mk-titles { flex: 1; min-width: 0; padding: 0 6px; }
 .mk-titles h1 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
