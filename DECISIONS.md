@@ -35,3 +35,17 @@ The first version was written inside one app and was about to be copied into a s
 
 **Considered and rejected.** Stepped zoom levels with + and -: more keys for little over fit and full
 size. Arrow keys panning at full size: the arrows already move between photos in every app.
+
+## 2026-12-09 — A search box in the kit; the search itself stays in each app
+
+**Chosen.** `search.js`: `createSearch` draws the box, runs a search on Enter, cancels the one still
+running, says the count or the error, "/" to focus and Esc to clear. Each app passes its own `run`,
+which calls its own server and fills its own grid.
+
+**Why.** The owner asked for AI search, the kind a photo server offers, in every app that shows a
+library. The apps' libraries live in different places: some are in a photo server with its own
+embedding search, one is not and needs its own index. What they can share is the box and its keys.
+
+**Considered and rejected.** A search client in the kit that calls a photo server directly: the kit
+would need to know about servers and keys, and one app has no such server. Searching on every key:
+each search embeds the query with a model.

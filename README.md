@@ -10,6 +10,8 @@ dependencies, so a page with no bundler and a Vite app use the same files.
   optional music. Clips play in the player, so every key works inside them.
 - `photo.js`, `photo.css`: a photo fitted to its box, full size to drag around, and arrow keys
   that move a highlight through a grid of pictures.
+- `search.js`, `search.css`: a search box. The app answers each search with its own engine (an AI image
+  search, say) and shows the results in its own grid.
 - `logic.js`: the pure rules (seek curve, loop points, speeds, codec check), tested under node.
 
 ## Put it in an app
@@ -166,3 +168,30 @@ grid.mark(tile);   // put the highlight on an item, e.g. the one last open
 - ← → are left to the app while a photo is open. Keys are ignored while someone types, and a key
   either one handles is `preventDefault`ed, so the app's own handler can check `defaultPrevented`.
 - `PHOTO_KEYS` and `GRID_KEYS` hold the keys for an app's help sheet.
+
+## The search box
+
+```js
+import { createSearch, SEARCH_KEYS } from "./vendor/media-kit/search.js";
+
+const box = createSearch(document.getElementById("search"), {
+  placeholder: "What is in it: a dog on a beach, a red car",
+  run: async (q, { signal }) => {          // the app's own search; pass signal on to fetch
+    const hits = await (await fetch(`/api/search?q=${encodeURIComponent(q)}`, { signal })).json();
+    showResults(hits);
+    return { count: hits.length };         // or { note: "any line of your own" }
+  },
+  clear: () => showEverything(),           // the box was emptied after a search
+  active: () => !viewerOpen,               // "/" focuses the box only while this is true
+});
+box.search("sunset"); box.clear(); box.note("text"); box.focus(); box.value;  // value: the last search
+```
+
+- Searches run on Enter, not on every key: a search that embeds the query with a model costs more than
+  a keystroke. A new search cancels the one still running.
+- "/" from anywhere puts the cursor in the box, unless someone is typing elsewhere or `active()` is
+  false. The player also uses "/" (play from the loop start), so pass `active` when both are on a page.
+- Esc in the box clears it, and so does the browser's own clear button.
+- The line under the box says "Searching…", then the count or the app's note, or the error.
+- The input carries the attributes that keep password managers from offering a login.
+- Theme: `--mk-accent`, `--mk-on-accent`, `--mk-bad`.

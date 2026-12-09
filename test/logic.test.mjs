@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nearest, seekOffset, stepSpeed, withPoint, choppy, clock, playsDirect, parseSpriteVtt, undoStack } from "../logic.js";
+import { searchNote } from "../search.js";
 
 test("nearest snaps within range only", () => {
   assert.equal(nearest([0, 5, 10], 5.2, 0.5), 5);
@@ -61,4 +62,11 @@ test("undo and redo", () => {
   assert.equal(u.undo(), "b");
   assert.equal(u.redo(), "c");
   assert.equal(u.undo(), "b"); assert.equal(u.undo(), "a"); assert.equal(u.undo(), null);
+});
+test("the search line says the count, or the app's own note", () => {
+  assert.equal(searchNote("dog", { count: 0 }), "Nothing found for “dog”.");
+  assert.equal(searchNote("dog", { count: 1 }), "1 match for “dog”.");
+  assert.equal(searchNote("dog", { count: 1200 }), "1,200 matches for “dog”.");
+  assert.equal(searchNote("dog", { count: 3, note: "Three dogs." }), "Three dogs.");
+  assert.equal(searchNote("dog", undefined), "");
 });

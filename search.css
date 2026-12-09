@@ -1,0 +1,12 @@
+/* media-kit search box (search.js). Colours come from the app: --mk-accent for the button and focus ring,
+   and the page's own text and background otherwise. */
+.mk-search { display: flex; gap: 8px; align-items: stretch; }
+.mk-search-input { flex: 1; min-width: 0; font: inherit; color: inherit; padding: 9px 12px; border-radius: 10px;
+  border: 1px solid color-mix(in srgb, currentColor 22%, transparent); background: transparent; }
+.mk-search-input:focus { outline: 2px solid var(--mk-accent, #f2c14e); outline-offset: 1px; }
+.mk-search-go { font: inherit; font-weight: 600; padding: 9px 16px; border-radius: 10px; border: 0; cursor: pointer;
+  background: var(--mk-accent, #f2c14e); color: var(--mk-on-accent, #1a1a1a); }
+.mk-search.mk-busy .mk-search-go { opacity: 0.6; cursor: progress; }
+.mk-search-note { margin: 6px 0 0; min-height: 1.3em; font-size: 0.88em; opacity: 0.75; }
+.mk-search-note:empty { min-height: 0; margin: 0; }
+.mk-search-note.mk-bad { opacity: 1; color: var(--mk-bad, #d9534f); }
