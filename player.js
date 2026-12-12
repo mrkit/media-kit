@@ -347,7 +347,6 @@ export function createPlayer(root, options = {}) {
   // without a tap, it plays silently and the choice is kept: the next touch brings sound back.
   let soundWaiting = false;
   const muteBtn = iconButton("muted", "Turn sound on", () => setMuted(soundWaiting || volume === 0 ? false : !state.muted), "mk-mutebtn");
-  const playBtn = iconButton("pause", "Pause", () => toggle(), "mk-playbtn");
   const timeEl = h("span.mk-time");
   const fullBtn = iconButton("full", "Full screen", () => fullscreen(), "mk-fullbtn");
   const loopNum = h("span.mk-count", "∞");
@@ -369,7 +368,7 @@ export function createPlayer(root, options = {}) {
       h("div.mk-titles", title, sub),
       muteBtn, topExtra,
       hooks.hold ? iconButton("more", "More", () => openHold()) : null),
-    h("div.mk-mid", playBtn),
+    h("div.mk-mid"),   // no play or pause button in the middle: a tap, Space or K plays and pauses (Anthony, 2026-12-12)
     speedsEl,
     h("div.mk-bottom", timeEl, loopNote, bottomExtra, saveBtn, speedBtn, loopBtn, canFull && fullBtn));
   const played = h("div.mk-played");
@@ -420,8 +419,6 @@ export function createPlayer(root, options = {}) {
 
   function paint() {
     const paused = cur.video.paused;
-    playBtn.replaceChildren(icon(paused ? "play" : "pause", 34));
-    playBtn.setAttribute("aria-label", paused ? "Play" : "Pause");
     root.classList.toggle("mk-paused", paused);
   }
   function paintMeta() {

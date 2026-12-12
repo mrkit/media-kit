@@ -64,3 +64,16 @@ views already use.
 otherwise: the same key would do two things depending on state nobody sees. Turning only in hosts
 that save turns on a server: most hosts have no such store, and a turn kept in the browser is better
 than none.
+
+## 2026-12-12 — No play or pause button in the middle of the player
+
+**Chosen.** The round play/pause button in the middle of the controls is gone. A tap or click, Space and K
+still play and pause.
+
+**Why.** Anthony asked for the player without the pause icon (2026-12-12). Tides had already dropped its own
+middle button on 2026-11-21, for the same tap-anywhere reason.
+
+**Considered and rejected.**
+
+- An option for apps to hide it. Every app that uses the kit is Anthony's, and he wants it gone everywhere.
+- Showing it only while paused. He asked for no pause icon, and the play icon would be the same button.

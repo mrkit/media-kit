@@ -60,7 +60,6 @@
 .mk-titles h1 { margin: 0; font-size: 16px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mk-titles p { margin: 0; font-size: 13px; color: var(--mk-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .mk-mid { display: flex; align-items: center; justify-content: center; gap: 28px; }
-.mk-playbtn { width: 84px; height: 84px; border-radius: 50%; }
 .mk-bottom { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 calc(var(--mk-right) + 8px) calc(var(--mk-bottom) + 46px) calc(var(--mk-left) + 16px); }
 .mk-time { font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 500; margin-right: auto; }
 .mk-loop-armed .mk-time, .mk-looping .mk-time { display: none; }
