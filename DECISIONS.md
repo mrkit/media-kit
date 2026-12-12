@@ -49,3 +49,18 @@ embedding search, one is not and needs its own index. What they can share is the
 **Considered and rejected.** A search client in the kit that calls a photo server directly: the kit
 would need to know about servers and keys, and one app has no such server. Searching on every key:
 each search embeds the query with a model.
+
+## 2026-12-12: [ and ] turn a video; the loop handles move to { and }
+
+**Decision.** In the player, [ and ] turn the current video a quarter anticlockwise or clockwise. A host
+that keeps turns (Tides) gives `turned`, `decorate` and the new `turn` hook. A host with no store
+gets turns kept by the player, by entry id, in the browser's settings store. Choosing a loop handle,
+which [ and ] did while a loop was set, moves to { and } (the same keys with Shift).
+
+**Why.** Anthony asked for [ and ] to turn videos in every app with a player, the keys the photo
+views already use.
+
+**Considered and rejected.** Keeping [ ] for the loop handles while a loop is set and turning
+otherwise: the same key would do two things depending on state nobody sees. Turning only in hosts
+that save turns on a server: most hosts have no such store, and a turn kept in the browser is better
+than none.

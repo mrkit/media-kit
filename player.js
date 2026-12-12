@@ -37,7 +37,8 @@ export const PLAYER_KEYS = [
   ["Space or K", "Play or pause"], ["J  L", "Back or forward 3 s"], ["K with J or L", "One frame back or forward"],
   ["← →", "Back or forward 7 s"], ["↑ ↓", "Previous or next video"], [", .", "One frame back or forward"],
   ["Shift-,  Shift-.", "Slower or faster"], ["I  O", "Loop start and end"], ["X", "Clear the loop"],
-  ["/", "Play from the loop start"], ["[  ]", "Choose the start or end handle; Option-, Option-. move it a frame"],
+  ["/", "Play from the loop start"], ["{  }", "Choose the start or end handle; Option-, Option-. move it a frame"],
+  ["[  ]", "Turn the video a quarter left or right"],
   ["+ −", "Volume"], ["M", "Sound on or off"], ["F", "Full screen"], ["?", "This list"],
 ];
 
@@ -154,6 +155,22 @@ export function createPlayer(root, options = {}) {
   const toast = o.toast || defaultToast;
   const sheet = o.sheet || defaultSheet;
   const describe = o.describe || ((e) => e);
+  // Turning (Anthony, 2026-12-12: [ and ] turn a video in every app). A host that keeps its own turns gives
+  // hooks.turned, hooks.decorate (setting data-rot) and hooks.turn; with none, the player keeps them in the
+  // settings store, by entry id, in this browser.
+  const ownTurns = !hooks.turned;
+  const keptTurns = () => store.get("turns") || {};
+  const turnedOf = (entry) => {
+    if (!entry) return 0;
+    if (!ownTurns) return hooks.turned(entry) || 0;
+    const id = describe(entry).id;
+    return id == null ? 0 : keptTurns()[id] || 0;
+  };
+  const markTurn = (el, entry) => {
+    if (!ownTurns) return;
+    const deg = turnedOf(entry);
+    if (deg) el.dataset.rot = String(deg); else delete el.dataset.rot;
+  };
   const sourcesOf = (entry) => {
     const d = describe(entry);
     return hooks.sources?.(entry) || d.sources || (d.src ? [{ kind: "direct", url: d.src }] : []);
@@ -279,6 +296,7 @@ export function createPlayer(root, options = {}) {
     const d = describe(entry);
     if (d.poster) slot.img.src = d.poster; else slot.img.removeAttribute("src");
     hooks.decorate?.(slot.el, entry);
+    markTurn(slot.el, entry);
     slot.sources = sourcesOf(entry);
     slot.si = 0;
     slot.video.muted = true;
@@ -1292,7 +1310,7 @@ export function createPlayer(root, options = {}) {
     const on = setting("controlsInBars") !== false;
     const d = cur.entry ? describe(cur.entry) : {};
     let vw = cur.video.videoWidth || d.width, vh = cur.video.videoHeight || d.height;
-    if (hooks.turned?.(cur.entry) % 180 === 90) [vw, vh] = [vh, vw];
+    if (turnedOf(cur.entry) % 180 === 90) [vw, vh] = [vh, vw];
     const W = root.clientWidth, H = root.clientHeight;
     let band = 0;
     if (on && vw && vh && W && H) band = Math.max(0, (H - vh * Math.min(W / vw, H / vh)) / 2);
@@ -1347,6 +1365,25 @@ export function createPlayer(root, options = {}) {
     play();
     show(false);
   }
+  /** [ and ] turn the current video a quarter anticlockwise (-1) or clockwise (+1). */
+  async function turnCurrent(dir) {
+    const entry = cur.entry;
+    if (!entry) return;
+    let deg;
+    if (hooks.turn) {
+      try { deg = await hooks.turn(entry, dir, api); } catch { return toast("Could not save the turn."); }
+      if (typeof deg !== "number") deg = turnedOf(entry);
+    } else if (ownTurns) {
+      const id = describe(entry).id;
+      if (id == null) return;
+      deg = (turnedOf(entry) + (dir > 0 ? 90 : 270)) % 360;
+      const all = { ...keptTurns() };
+      if (deg) all[id] = deg; else delete all[id];
+      store.set("turns", all);
+    } else return;
+    api.redecorate();
+    toast(deg ? `Turned ${deg}°` : "Upright");
+  }
   function keysSheet() {
     if (modal) return;
     const rows = [...PLAYER_KEYS.filter(([k]) => !(o.hideKeys || []).includes(k)), ...(o.keys || [])];
@@ -1387,7 +1424,8 @@ export function createPlayer(root, options = {}) {
     else if (k === "+" || k === "=") volumeKey(1);
     else if (k === "-" || k === "_") volumeKey(-1);
     else if (k === "?") keysSheet();
-    else if ((k === "[" || k === "]") && loop) { nudgeWhich = k === "[" || loop.out == null ? "in" : "out"; paintLoop(); show(true); }
+    else if ((k === "{" || k === "}") && loop) { nudgeWhich = k === "{" || loop.out == null ? "in" : "out"; paintLoop(); show(true); }
+    else if ((k === "[" || k === "]") && (hooks.turn || ownTurns)) { if (!e.repeat) turnCurrent(k === "[" ? -1 : 1); }
     else if (k === "Escape" && inAppFull()) appFull.toggle();
     else if (k === "Escape" && !document.fullscreenElement && hooks.leave) hooks.leave("escape");
     else return;
@@ -1453,7 +1491,8 @@ export function createPlayer(root, options = {}) {
     hold(on) { modal = Math.max(0, modal + (on ? 1 : -1)); },
     /** Repaint the title, markers and loop after the host changed the current item. */
     refresh: () => paintMeta(),
-    redecorate() { for (const s of slots) if (s.entry) hooks.decorate?.(s.el, s.entry); fitBars(); },
+    redecorate() { for (const s of slots) if (s.entry) { hooks.decorate?.(s.el, s.entry); markTurn(s.el, s.entry); } fitBars(); },
+    turn: turnCurrent,
     listChanged,
     settingChanged(key) { if (key === "controlsInBars") fitBars(); else if (key === "volumeSide") paintVolumeSide(); },
     configure(conf) { if ("muted" in conf) setMuted(conf.muted, true); },

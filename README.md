@@ -74,13 +74,14 @@ A list is an array, or `{ entries, more(), done, loading, listeners: Set, label 
 | `key(e)` | any key, before the player's; return `true` to claim it |
 | `decorate(slotEl, entry)` | a slot is loaded (rotation, labels) |
 | `turned(entry)` | degrees the host has turned the picture, for fitting controls |
+| `turn(entry, dir)` | [ or ] (dir −1 or 1): save the turn, return the new degrees. With no `turned` hook, the player keeps turns itself, by entry id, in the settings store |
 | `arrange(list, from)` | reorder what comes after `from` (for example by orientation) |
 | `leave(why)` | Escape, the back button, or a swipe down with no queue |
 | `source(entry)`, `loop(entry, loop)`, `paint(entry)`, `muted(m)` | repaint your own controls |
 
 **The player object:** `open, jump, go, play, pause, toggle, seek, skip, frameStep, show, toast,
 sheet, keysSheet, fullscreen, setMuted, setVolume, setSpeed, stepSpeed, setPoint, clearLoop,
-loopStretch, saveLoop, setSources, hold(on), refresh, redecorate, listChanged, settingChanged,
+loopStretch, saveLoop, setSources, hold(on), refresh, redecorate, turn(dir), listChanged, settingChanged,
 setVisible, unload, destroy, addControls(where, ...els)`, and the getters `entry, index, list, video,
 slot, kind, seekable, time, duration, speed, loop, muted, modal, visible, scrubbing`.
 
@@ -95,7 +96,8 @@ slot, kind, seekable, time, duration, speed, loop, muted, modal, visible, scrubb
 | ↑ ↓ | Previous or next video (with a queue) |
 | Shift-, Shift-. | Slower or faster: 2×, 1×, ½×, ¼×, ⅛×; below 1× the sound is off |
 | I O | Loop start and end; X clears; / plays from the start |
-| [ ] then Option-, Option-. | Choose a loop handle, move it one frame |
+| { } then Option-, Option-. | Choose a loop handle, move it one frame |
+| [ ] | Turn the video a quarter left or right |
 | 0–5 | Rate (through `hooks.rate`) |
 | S | Save the loop (through `hooks.saveLoop`) |
 | Enter | The host's card (through `hooks.hold`) |

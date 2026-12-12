@@ -25,6 +25,8 @@ export type Hooks<E> = Partial<{
   key(e: KeyboardEvent, p: Player<E>): boolean | void;
   decorate(slot: HTMLElement, entry: E): void;
   turned(entry: E): number;
+  /** [ or ]: turn and save; resolve to the new degrees. Without turned, the player keeps turns itself. */
+  turn(entry: E, dir: -1 | 1, p: Player<E>): number | void | Promise<number | void>;
   arrange(list: List<E>, from: number, p: Player<E>): void;
   leave(why: "button" | "escape" | "swipe" | "empty"): void;
   source(entry: E, p: Player<E>): void;
@@ -54,7 +56,7 @@ export interface Player<E = Described> {
   setMuted(m: boolean, quiet?: boolean, showHud?: boolean): void; setVolume(v: number): void;
   setSpeed(s: number): void; stepSpeed(dir: number): void; setPoint(which: "in" | "out"): void; clearLoop(): void;
   loopStretch(l: { in: number; out: number; id?: unknown; speed?: number }): void; saveLoop(): Promise<void>;
-  setSources(list: Source[]): void; hold(on: boolean): void; refresh(): void; redecorate(): void; listChanged(): void;
+  setSources(list: Source[]): void; hold(on: boolean): void; refresh(): void; redecorate(): void; turn(dir: -1 | 1): Promise<void>; listChanged(): void;
   settingChanged(key: string): void; configure(conf: { muted?: boolean }): void;
   setVisible(v: boolean, o?: { release?: boolean }): void; unload(): void; destroy(): void;
   addControls(where: "top" | "bottom", ...els: Node[]): void;
