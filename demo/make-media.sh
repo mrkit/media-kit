@@ -5,6 +5,7 @@ cd "$(dirname "$0")"
 mkdir -p media
 [ -f media/a.mp4 ] || ffmpeg -loglevel error -y -f lavfi -i "testsrc2=size=1280x720:rate=60:duration=12" -f lavfi -i "sine=frequency=440:duration=12" \
   -c:v libx264 -pix_fmt yuv420p -g 30 -c:a aac -shortest media/a.mp4
+[ -f media/a2.mp4 ] || cp media/a.mp4 media/a2.mp4
 [ -f media/b.mp4 ] || ffmpeg -loglevel error -y -f lavfi -i "smptebars=size=720x1280:rate=30:duration=8" -f lavfi -i "sine=frequency=660:duration=8" \
   -c:v libx264 -pix_fmt yuv420p -c:a aac -shortest media/b.mp4
 [ -f media/c.webm ] || ffmpeg -loglevel error -y -f lavfi -i "mandelbrot=size=640x480:rate=24" -t 6 -c:v libvpx-vp9 -b:v 300k media/c.webm

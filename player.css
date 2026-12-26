@@ -45,6 +45,13 @@
 .mk-slot[data-rot="270"] { --mk-rot: 270; }
 .mk-slot[data-rot="180"] :is(.mk-poster, video) { transform: rotate(180deg); }
 
+/* --- waiting: the picture stopped and nobody paused it. Shown whether or not the controls are. Taps go through it. */
+.mk-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; border-radius: 24px; background: rgba(0, 0, 0, 0.66); font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; }
+.mk-buffering .mk-wait { opacity: 1; visibility: visible; transition: opacity 120ms ease; }
+.mk-wait i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--mk-track); border-top-color: var(--mk-accent); }
+.mk-buffering .mk-wait i { animation: mk-spin 800ms linear infinite; }
+@keyframes mk-spin { to { transform: rotate(360deg); } }
+
 /* --- the controls. No dim over the picture: a shadow on each control keeps it readable. */
 .mk-hud { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; }
 .mk-hud .mk-top > *, .mk-hud .mk-bottom > * { filter: drop-shadow(0 1px 3px rgba(0, 0, 0, 0.7)); }
@@ -81,11 +88,6 @@
 .mk-knob::after { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--mk-accent); transform: scale(0.6); opacity: 0; transition: transform 160ms var(--mk-ease), opacity 160ms ease; }
 .mk-controls .mk-knob::after { opacity: 1; transform: scale(0.75); }
 .mk-scrubbing .mk-knob::after { opacity: 1; transform: scale(1.15); }
-/* A wait longer than 700 ms: a band moves along the bar. Nothing spins over the picture. */
-.mk-track::after { content: ""; position: absolute; inset: 0; width: 30%; background: var(--mk-text); opacity: 0; }
-.mk-buffering .mk-track { opacity: 1; }
-.mk-buffering .mk-track::after { opacity: 0.8; animation: mk-sweep 1s linear infinite; }
-@keyframes mk-sweep { from { transform: translateX(-100%); } to { transform: translateX(334%); } }
 /* With a mouse, the bar shows only while the pointer is near the bottom. */
 @media (hover: hover) and (pointer: fine) {
   .mk .mk-bar, .mk .mk-loopnote { transition: opacity 160ms ease; }
@@ -171,4 +173,4 @@
 .mk-keys dt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mk-keys dd { margin: 0; opacity: 0.7; }
 
-@media (prefers-reduced-motion: reduce) { .mk-holdring.on .fg { transition: none; stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .mk-buffering .mk-wait i { animation-duration: 3s; } .mk-holdring.on .fg { transition: none; stroke-dashoffset: 0; } }

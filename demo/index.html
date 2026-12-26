@@ -33,6 +33,9 @@ const items = [
   { id: "b", title: "Bars, portrait, 30 fps", src: "media/b.mp4", duration: 8, fps: 30, width: 720, height: 1280 },
   { id: "c", title: "WebM, 24 fps", src: "media/c.webm", duration: 6, fps: 24, width: 640, height: 480 },
 ];
+// ?twice: the same clip twice under two names, to see what the next one takes from the link.
+if (new URLSearchParams(location.search).has("twice")) items.splice(0, 3,
+  { ...items[0], sources: undefined, src: "media/a.mp4" }, { ...items[0], id: "a2", sources: undefined, src: "media/a2.mp4" });
 const log = (window.mkLog = []);
 const player = createPlayer(document.getElementById(embed ? "embedded" : "player"), {
   queue: !embed,

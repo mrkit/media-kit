@@ -115,6 +115,13 @@ volume); on the other side it moves through the queue. A long press opens the ho
 Dragging the bar scrubs with sprite previews. A loop's handles snap to markers; holding still
 turns snapping off, and sliding up from the bar slows the drag for fine trims.
 
+### Waiting
+
+When the picture stops and nobody paused it, a ring and "Buffering…" ("Loading…" before the first frame)
+show in the middle after half a second, whether or not the controls are up. It goes when the picture
+moves. A paused video shows nothing. The words are `text.buffering` and `text.loading`. The next and
+previous items load only their headers until the current one has ten seconds ahead.
+
 ### Theme
 
 Set `--mk-accent`, `--mk-on-accent`, `--mk-text`, `--mk-muted` on the player or a parent. Set

@@ -4,12 +4,15 @@
 
 Needs Playwright for Python and Google Chrome installed (channel="chrome").
 """
-import functools, http.server, os, socketserver, subprocess, sys, threading
+import functools, http.server, os, socketserver, subprocess, sys, threading, time
 
 from playwright.sync_api import sync_playwright
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 subprocess.run([os.path.join(ROOT, "demo", "make-media.sh")], check=True, capture_output=True)
+
+RATE = [None]      # bytes a second for videos; None is as fast as it goes
+SENT = {}          # bytes sent per file
 
 class Quiet(http.server.SimpleHTTPRequestHandler):
     """Static files with byte ranges, which a browser needs to seek in a video."""
@@ -40,8 +43,9 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
         left = getattr(self, "_left", None)
         if left is None:
             return super().copyfile(src, dst)
+        name = os.path.basename(src.name)
         while left > 0:
-            chunk = src.read(min(65536, left))
+            chunk = src.read(min(8192 if RATE[0] else 65536, left))
             if not chunk:
                 break
             try:
@@ -49,6 +53,9 @@ class Quiet(http.server.SimpleHTTPRequestHandler):
             except (BrokenPipeError, ConnectionResetError):
                 break
             left -= len(chunk)
+            SENT[name] = SENT.get(name, 0) + len(chunk)
+            rate = RATE[0]
+            if rate: time.sleep(len(chunk) / rate)
 
 socketserver.ThreadingTCPServer.allow_reuse_address = True
 socketserver.ThreadingTCPServer.daemon_threads = True
@@ -154,6 +161,34 @@ with sync_playwright() as pw:
     check("embedded: no queue, down arrow does nothing", js("player.index") == 0)
     page.keyboard.press("Escape")
     check("embedded: Escape asks the host to leave", js("mkLog.some(l => l[0] === 'leave' && l[1] === 'escape')"))
+    # Waiting: a link too slow for the video, then audio the browser suspended.
+    sign = "(() => { const w = document.querySelector('.mk-wait'), c = getComputedStyle(w); return c.visibility === 'visible' && +c.opacity > 0.9 ? w.textContent : ''; })()"
+    check("no waiting sign while playing", js(sign) == "")
+    RATE[0] = os.path.getsize(os.path.join(ROOT, "demo", "media", "a.mp4")) / 12 * 0.35
+    SENT.clear()
+    page.goto(BASE + "?twice"); page.mouse.move(640, 200)
+    page.wait_for_function("player.time > 0.2 && " + sign + " === 'Buffering…'", timeout=15000)
+    check("a slow link shows Buffering while unpaused", not js("player.video.paused"))
+    page.screenshot(path=os.path.join(ROOT, "test", "last-wait.png"))
+    page.wait_for_timeout(2500)
+    check("the next video leaves the link to this one", SENT.get("a2.mp4", 0) < SENT["a.mp4"] / 2, SENT)
+    page.wait_for_function(sign + " === 'Buffering…'", timeout=8000)
+    page.keyboard.press("k"); page.wait_for_timeout(400)
+    check("pausing takes the sign away", js("player.video.paused") and js(sign) == "")
+    page.keyboard.press("k"); RATE[0] = None
+    page.wait_for_function("player.time > 3 && " + sign + " === ''", timeout=15000)
+    check("the sign goes when the picture moves", True)
+    page.wait_for_function("(() => { const v = [...document.querySelectorAll('video')].find((x) => x.src.endsWith('a2.mp4')); return v.buffered.length && v.buffered.end(0) > 3; })()", timeout=8000)
+    check("the next video loads once this one has enough", True)
+    page.evaluate("() => { const C = AudioContext.prototype, g = C.createGain; C.createGain = function () { window.ctx = this; return g.call(this); }; player.setMuted(false); player.setVolume(0.5); player.seek(1); }")
+    page.wait_for_timeout(500)
+    page.evaluate("() => { ctx.realResume = ctx.resume; ctx.resume = () => Promise.reject(new Error('not yet')); return ctx.suspend(); }")
+    page.wait_for_function(sign + " === 'Buffering…'", timeout=5000)
+    check("suspended audio stops the picture and shows the sign", js("ctx.state") == "suspended")
+    t = js("player.time"); page.evaluate("() => { ctx.resume = ctx.realResume; }")
+    page.wait_for_function(f"player.time > {t} + 0.3 && " + sign + " === ''", timeout=5000)
+    check("the player wakes the audio and plays on", js("ctx.state") == "running")
+
     # Slideshow: a still, a trimmed clip in the player, a still, then it closes.
     page.goto(BASE + "?show")
     page.wait_for_timeout(300)

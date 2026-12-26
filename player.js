@@ -20,6 +20,7 @@ export { clock };
 
 const HOLD_RING_MS = 200;     // the ring starts filling this long into a hold
 const DOUBLE_TAP_MS = 300;    // the mouse only: a double click is full screen
+const WAIT_MS = 500;          // a picture stopped this long, unpaused, shows the waiting sign
 const EDGE = 28;              // px at the top and bottom edges left to iOS's own swipes
 const VOLUME_SPAN = 0.6;      // a drag over this share of the height goes from silent to full
 const REST_MS = 120;          // a finger still this long before it lifts was held, so its drag has no speed
@@ -211,13 +212,9 @@ export function createPlayer(root, options = {}) {
         if (slot.seekable && Math.abs(video.currentTime - start) > 0.05) { try { video.currentTime = start; } catch { /* ignore */ } }
         return;
       }
-      setBuffering(false);
       paint();
-      primeNeighbours();
     });
     video.addEventListener("pause", () => { if (slot === cur) { paint(); hooks.pause?.(cur.entry, api); } });
-    video.addEventListener("waiting", () => { if (slot === cur) setBuffering(true); });
-    video.addEventListener("canplay", () => { if (slot === cur) setBuffering(false); });
     video.addEventListener("timeupdate", () => { if (slot === cur) tick(); });
     video.addEventListener("progress", () => { if (slot === cur) paintBuffered(); });
     video.addEventListener("ended", () => { if (slot === cur) ended(); });
@@ -279,7 +276,7 @@ export function createPlayer(root, options = {}) {
     if (slot === cur) hooks.source?.(cur.entry, api);
   }
 
-  function load(slot, entry, { prime = true } = {}) {
+  function load(slot, entry) {
     if (slot.entry === entry && entry) return;
     slot.entry = entry || null;
     slot.retries = 0;
@@ -300,11 +297,11 @@ export function createPlayer(root, options = {}) {
     slot.sources = sourcesOf(entry);
     slot.si = 0;
     slot.video.muted = true;
-    setSource(slot, startOf(entry));
-    // Neighbours wait until the item on screen is playing, so they do not compete with it for the first seconds.
+    // Neighbours load only their headers until the item on screen has enough ahead (watch), so they do not
+    // take its share of the connection.
     slot.primed = false;
-    slot.video.preload = slot === cur || !setting("mobileData") ? "auto" : "metadata";
-    if (prime && slot !== cur && !cur.video.paused && cur.video.readyState >= 3) primeNeighbours();
+    slot.video.preload = slot === cur ? "auto" : "metadata";
+    setSource(slot, startOf(entry));
   }
 
   function seek(slot, t) {
@@ -326,6 +323,7 @@ export function createPlayer(root, options = {}) {
     for (const s of setting("mobileData") ? [next] : [next, prev]) {
       if (!s?.entry || s.primed || s === cur) continue;
       s.primed = true;
+      s.video.preload = "auto";
       s.video.play().catch(() => {});
     }
   }
@@ -396,7 +394,9 @@ export function createPlayer(root, options = {}) {
   const ring = h("div.mk-holdring", { "aria-hidden": "true" },
     h("svg", { viewBox: "0 0 64 64", width: 64, height: 64 }, h("circle", { cx: 32, cy: 32, r: 26, class: "bg" }), h("circle", { cx: 32, cy: 32, r: 26, class: "fg" })));
   const empty = h("div.mk-empty");
-  root.append(pager, vol, ring, hud, preview, nudgeBox, bar, empty);
+  const waitText = h("span");
+  const waiting = h("div.mk-wait", { role: "status" }, h("i", { "aria-hidden": "true" }), waitText);
+  root.append(pager, waiting, vol, ring, hud, preview, nudgeBox, bar, empty);
   place();
 
   let hideTimer = 0;
@@ -456,13 +456,38 @@ export function createPlayer(root, options = {}) {
     for (let i = 0; i < v.buffered.length; i++) if (v.buffered.start(i) <= v.currentTime + 0.5) end = Math.max(end, v.buffered.end(i));
     buffered.style.transform = `scaleX(${clamp((cur.offset + end) / d, 0, 1)})`;
   }
-  let bufferTimer = 0;
-  function setBuffering(on) {
-    clearTimeout(bufferTimer);
-    // A short wait shows nothing. Only after 700 ms does a band move along the bar.
-    if (on) bufferTimer = setTimeout(() => root.classList.add("mk-buffering"), 700);
-    else root.classList.remove("mk-buffering");
+  // --- waiting. The picture has stopped though nobody paused it: the network is behind, a seek has not
+  // landed, or the browser suspended the audio the video is timed by. Read from the clock, since the last
+  // of these fires no event.
+  let watched = null, watchedAt = -1, movedAt = 0, wokeAt = 0;
+  function watch() {
+    const v = cur.video, now = performance.now();
+    const wants = cur.entry && state.visible && !v.ended && (!v.paused || v.seeking) && !cur.el.classList.contains("failed");
+    if (!wants || watched !== cur.entry || v.currentTime !== watchedAt) {
+      // A seek moves the clock at once and the picture later, so it does not take the sign away.
+      if (!(wants && v.seeking && watched === cur.entry)) setBuffering(false);
+      watched = cur.entry; watchedAt = v.currentTime; movedAt = now;
+    } else if (now - movedAt >= WAIT_MS) {
+      setBuffering(true);
+      if (now - wokeAt > 1000) { wokeAt = now; wakeAudio(); }
+    }
+    if (wants && !v.paused && enoughAhead(v)) primeNeighbours();
   }
+  function setBuffering(on) {
+    const text = !on ? "" : cur.el.classList.contains("ready") ? o.text?.buffering || "Buffering…" : o.text?.loading || "Loading…";
+    if (waitText.textContent !== text) waitText.textContent = text;
+    root.classList.toggle("mk-buffering", on);
+  }
+  /** Ten seconds loaded past this point, or the rest of the video, or as much as the browser will hold. */
+  function enoughAhead(v) {
+    if (v.readyState < 3) return false;
+    if (v.networkState === HTMLMediaElement.NETWORK_IDLE) return true;
+    for (let i = 0; i < v.buffered.length; i++) {
+      if (v.buffered.start(i) <= v.currentTime + 0.1 && v.buffered.end(i) >= Math.min(v.currentTime + 10, (v.duration || Infinity) - 0.2)) return true;
+    }
+    return false;
+  }
+  const watchTimer = setInterval(watch, 150);
 
   function paintMute() {
     const m = state.muted || soundWaiting || volume === 0;
@@ -559,6 +584,7 @@ export function createPlayer(root, options = {}) {
     paintMeta();
     fitBars();
     cur.video.playbackRate = 1;
+    cur.video.preload = "auto";
     setBuffering(false);
     hooks.current?.(cur.entry, api);
     if (cur.entry && o.autoplay !== false) play();
@@ -655,7 +681,7 @@ export function createPlayer(root, options = {}) {
     if (cur.entry) deactivate();
     state.index = clamp(i, 0, Math.max(0, entries().length - 1));
     const e = entries();
-    load(cur, e[state.index], { prime: false });
+    load(cur, e[state.index]);
     load(prev, queueOn ? e[state.index - 1] : null);
     load(next, queueOn ? e[state.index + 1] : null);
     place();
@@ -1520,6 +1546,7 @@ export function createPlayer(root, options = {}) {
     },
     destroy() {
       api.unload();
+      clearInterval(watchTimer);
       document.removeEventListener("keydown", onKey);
       document.removeEventListener("keyup", onKeyUp);
       removeEventListener("blur", onBlur);

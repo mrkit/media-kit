@@ -77,3 +77,20 @@ middle button on 2026-11-21, for the same tap-anywhere reason.
 
 - An option for apps to hide it. Every app that uses the kit is Anthony's, and he wants it gone everywhere.
 - Showing it only while paused. He asked for no pause icon, and the play icon would be the same button.
+
+## 2026-12-25: A sign in the middle while a video waits; neighbours load later
+
+**Decision.** A ring with "Buffering…" or "Loading…" shows in the middle whenever an unpaused picture has
+stood still for half a second. The player reads this from the video's clock, and also wakes suspended
+audio. The moving band on the bar is gone. Neighbouring items load in full only once the current one has
+ten seconds ahead.
+
+**Why.** Anthony could not tell a frozen video from a paused one. The band was on the bar, which a mouse
+user sees only near the bottom edge. Chrome also stops a video when its audio context is suspended, and
+fires no event for it. Neighbours loading early took bandwidth from the video on screen.
+
+**Considered and rejected.**
+
+- Bringing back the pause icon: he had it removed on 2026-12-12, and it would not say that a video is waiting.
+- Showing the band wherever the pointer is: a thin line at the edge is easy to miss.
+- The browser's `waiting` event alone: it misses the audio case.

@@ -43,7 +43,7 @@ export type Options<E> = {
   mediaTitle?: string; appFullscreen?: { toggle(): void; active(): boolean }; active?: () => boolean;
   muted?: boolean; autoplay?: boolean; closeButton?: boolean; closeIcon?: string; closeLabel?: string;
   speeds?: number[]; skip?: number; skipJL?: number; smoothFps?: number; volumeGesture?: boolean; pip?: boolean; airplay?: boolean;
-  text?: Partial<Record<"failed" | "failedToast" | "empty" | "emptyAction" | "unreachable" | "saveFailed", string>>;
+  text?: Partial<Record<"failed" | "buffering" | "loading" | "failedToast" | "empty" | "emptyAction" | "unreachable" | "saveFailed", string>>;
 };
 export interface Player<E = Described> {
   el: HTMLElement;
