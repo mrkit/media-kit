@@ -94,3 +94,14 @@ fires no event for it. Neighbours loading early took bandwidth from the video on
 - Bringing back the pause icon: he had it removed on 2026-12-12, and it would not say that a video is waiting.
 - Showing the band wherever the pointer is: a thin line at the edge is easy to miss.
 - The browser's `waiting` event alone: it misses the audio case.
+
+## 2026-12-25: Taps do nothing while a video waits; "Paused" shows for a moment
+
+**Decision.** While the waiting sign is up, a tap, Space or K does not pause. A pause shows "Paused" over the time
+for under a second, then it fades. `waitSign()` gives a host's own `<video>` the same sign.
+
+**Why.** Anthony clicked frozen videos, which paused them, and they stayed stopped after they had loaded. He
+asked for "Paused" to fade quickly.
+
+**Considered and rejected.** "Paused" staying up as long as the video is paused: he chose the short one. Letting a
+tap pause during the wait: that is the mistake being fixed.

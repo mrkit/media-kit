@@ -73,3 +73,6 @@ export function clock(seconds: number): string;
 export function h(spec: string, props?: unknown, ...kids: unknown[]): HTMLElement;
 export function icon(name: string | { d: string; fill?: boolean }, size?: number): SVGElement;
 export function iconButton(name: string, label: string, onclick: () => void, extra?: string): HTMLButtonElement;
+
+/** The player's waiting sign for a plain <video> of the host's. */
+export function waitSign(video: HTMLVideoElement, text?: { loading?: string; buffering?: string }): { el: HTMLElement; stop(): void };

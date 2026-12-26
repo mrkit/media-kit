@@ -46,10 +46,10 @@
 .mk-slot[data-rot="180"] :is(.mk-poster, video) { transform: rotate(180deg); }
 
 /* --- waiting: the picture stopped and nobody paused it. Shown whether or not the controls are. Taps go through it. */
-.mk-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; border-radius: 24px; background: rgba(0, 0, 0, 0.66); font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; }
-.mk-buffering .mk-wait { opacity: 1; visibility: visible; transition: opacity 120ms ease; }
-.mk-wait i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--mk-track); border-top-color: var(--mk-accent); }
-.mk-buffering .mk-wait i { animation: mk-spin 800ms linear infinite; }
+.mk-wait { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 12px; border-radius: 24px; background: rgba(0, 0, 0, 0.66); color: var(--mk-text, #e8f3f6); font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; visibility: hidden; pointer-events: none; }
+.mk-wait.on { opacity: 1; visibility: visible; transition: opacity 120ms ease; }
+.mk-wait i { width: 22px; height: 22px; border-radius: 50%; border: 3px solid var(--mk-track, rgba(232, 243, 246, 0.22)); border-top-color: var(--mk-accent, #f4d58d); }
+.mk-wait.on i { animation: mk-spin 800ms linear infinite; }
 @keyframes mk-spin { to { transform: rotate(360deg); } }
 
 /* --- the controls. No dim over the picture: a shadow on each control keeps it readable. */
@@ -70,6 +70,10 @@
 .mk-bottom { display: flex; align-items: center; justify-content: space-between; min-height: 44px; padding: 0 calc(var(--mk-right) + 8px) calc(var(--mk-bottom) + 46px) calc(var(--mk-left) + 16px); }
 .mk-time { font-size: 13px; font-variant-numeric: tabular-nums; font-weight: 500; margin-right: auto; }
 .mk-loop-armed .mk-time, .mk-looping .mk-time { display: none; }
+/* "Paused", over the time for a moment after a pause. It shows itself, whatever the controls are doing. */
+.mk-pausedtag { position: absolute; left: calc(var(--mk-left) + 16px); bottom: 100%; font-size: 15px; font-weight: 600; visibility: hidden; pointer-events: none !important; }
+.mk-pausedtag.on { animation: mk-paused 900ms ease-out forwards; }
+@keyframes mk-paused { 0%, 55% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
 
 /* --- the bar: unseen while watching; a line with the controls; a handle while scrubbing. Its target is 44 pt tall. */
 .mk-bar { position: absolute; left: calc(var(--mk-left) + 16px); right: calc(var(--mk-right) + 16px); bottom: calc(var(--mk-bottom) + 2px); height: 44px; touch-action: none; cursor: pointer; }
@@ -173,4 +177,4 @@
 .mk-keys dt { font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .mk-keys dd { margin: 0; opacity: 0.7; }
 
-@media (prefers-reduced-motion: reduce) { .mk-buffering .mk-wait i { animation-duration: 3s; } .mk-holdring.on .fg { transition: none; stroke-dashoffset: 0; } }
+@media (prefers-reduced-motion: reduce) { .mk-wait.on i { animation-duration: 3s; } .mk-holdring.on .fg { transition: none; stroke-dashoffset: 0; } }

@@ -148,6 +148,27 @@ const DEFAULTS = { tapShowMs: 4000, pausedHideMs: 5000, holdMs: 500, volume: 1, 
  * options.describe(entry) -> { id, sources, poster, duration, fps, width, height, start, end, title,
  *                              markers, snaps, cues, sprite }
  */
+function waitBox() {
+  const text = h("span");
+  return { el: h("div.mk-wait", { role: "status" }, h("i", { "aria-hidden": "true" }), text), text };
+}
+
+/** The player's waiting sign for a plain <video> of the host's, such as a Live Photo's moving part. Put the
+ *  returned `el` in the box around the video, and call `stop()` when the video goes. */
+export function waitSign(video, { loading = "Loading…", buffering = "Buffering…" } = {}) {
+  const { el, text } = waitBox();
+  let at = video.currentTime, movedAt = performance.now();
+  const timer = setInterval(() => {
+    const now = performance.now();
+    if (video.paused || video.ended || video.error || video.currentTime !== at) { at = video.currentTime; movedAt = now; }
+    const on = now - movedAt >= WAIT_MS;
+    const words = !on ? "" : video.readyState >= 2 || at > 0 ? buffering : loading;
+    if (text.textContent !== words) text.textContent = words;
+    el.classList.toggle("on", on);
+  }, 150);
+  return { el, stop() { clearInterval(timer); el.remove(); } };
+}
+
 export function createPlayer(root, options = {}) {
   const o = options;
   const hooks = o.hooks || {};
@@ -346,6 +367,7 @@ export function createPlayer(root, options = {}) {
   let soundWaiting = false;
   const muteBtn = iconButton("muted", "Turn sound on", () => setMuted(soundWaiting || volume === 0 ? false : !state.muted), "mk-mutebtn");
   const timeEl = h("span.mk-time");
+  const pausedTag = h("span.mk-pausedtag", { "aria-hidden": "true" }, "Paused");
   const fullBtn = iconButton("full", "Full screen", () => fullscreen(), "mk-fullbtn");
   const loopNum = h("span.mk-count", "∞");
   const loopBtn = h("button.mk-loopbtn", { type: "button", "aria-label": "Loop", title: "Loop the whole video, then drag the start and end on the bar. Tap again to stop. Swipe up or down for the number of repeats." }, icon("loop"), loopNum);
@@ -368,7 +390,7 @@ export function createPlayer(root, options = {}) {
       hooks.hold ? iconButton("more", "More", () => openHold()) : null),
     h("div.mk-mid"),   // no play or pause button in the middle: a tap, Space or K plays and pauses (Anthony, 2026-12-12)
     speedsEl,
-    h("div.mk-bottom", timeEl, loopNote, bottomExtra, saveBtn, speedBtn, loopBtn, canFull && fullBtn));
+    h("div.mk-bottom", pausedTag, timeEl, loopNote, bottomExtra, saveBtn, speedBtn, loopBtn, canFull && fullBtn));
   const played = h("div.mk-played");
   const buffered = h("div.mk-buffered");
   const marks = h("div.mk-marks");
@@ -394,8 +416,7 @@ export function createPlayer(root, options = {}) {
   const ring = h("div.mk-holdring", { "aria-hidden": "true" },
     h("svg", { viewBox: "0 0 64 64", width: 64, height: 64 }, h("circle", { cx: 32, cy: 32, r: 26, class: "bg" }), h("circle", { cx: 32, cy: 32, r: 26, class: "fg" })));
   const empty = h("div.mk-empty");
-  const waitText = h("span");
-  const waiting = h("div.mk-wait", { role: "status" }, h("i", { "aria-hidden": "true" }), waitText);
+  const { el: waiting, text: waitText } = waitBox();
   root.append(pager, waiting, vol, ring, hud, preview, nudgeBox, bar, empty);
   place();
 
@@ -420,6 +441,7 @@ export function createPlayer(root, options = {}) {
   function paint() {
     const paused = cur.video.paused;
     root.classList.toggle("mk-paused", paused);
+    if (!paused) pausedTag.classList.remove("on");
   }
   function paintMeta() {
     const d0 = cur.entry ? describe(cur.entry) : {};
@@ -476,6 +498,7 @@ export function createPlayer(root, options = {}) {
   function setBuffering(on) {
     const text = !on ? "" : cur.el.classList.contains("ready") ? o.text?.buffering || "Buffering…" : o.text?.loading || "Loading…";
     if (waitText.textContent !== text) waitText.textContent = text;
+    waiting.classList.toggle("on", on);
     root.classList.toggle("mk-buffering", on);
   }
   /** Ten seconds loaded past this point, or the rest of the video, or as much as the browser will hold. */
@@ -541,7 +564,17 @@ export function createPlayer(root, options = {}) {
     }
   }
   function toggle() {
-    if (cur.video.paused) { play(); show(false); } else { cur.video.pause(); show(true); }
+    if (stuck()) return;
+    if (cur.video.paused) { play(); show(false); } else { cur.video.pause(); show(true); flashPaused(); }
+  }
+  /** The waiting sign is up on a video that is meant to be playing. A tap then would pause it unseen, and it
+   *  would stay stopped once loaded, so taps, Space and K do nothing until it moves. */
+  const stuck = () => !cur.video.paused && root.classList.contains("mk-buffering");
+  /** "Paused" over the time, gone in under a second. */
+  function flashPaused() {
+    pausedTag.classList.remove("on");
+    void pausedTag.offsetWidth;   // starts the fade again
+    pausedTag.classList.add("on");
   }
 
   let kHeld = false;   // K held with J or L steps a frame, as in editing programs
@@ -1204,8 +1237,9 @@ export function createPlayer(root, options = {}) {
       return;
     }
     // A finger's tap also shows the controls for a few seconds, playing or paused, so loop and speed stay in reach.
+    if (stuck()) return show(true, false);
     const willPause = !cur.video.paused;
-    if (willPause) cur.video.pause(); else play();
+    if (willPause) { cur.video.pause(); flashPaused(); } else play();
     show(true, willPause);
   }
 

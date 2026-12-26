@@ -119,8 +119,12 @@ turns snapping off, and sliding up from the bar slows the drag for fine trims.
 
 When the picture stops and nobody paused it, a ring and "Buffering…" ("Loading…" before the first frame)
 show in the middle after half a second, whether or not the controls are up. It goes when the picture
-moves. A paused video shows nothing. The words are `text.buffering` and `text.loading`. The next and
+moves. While it shows, a tap, Space or K does nothing, so a frozen video cannot be paused by
+mistake. A pause shows "Paused" over the time for under a second. The words are `text.buffering` and `text.loading`. The next and
 previous items load only their headers until the current one has ten seconds ahead.
+
+For a plain `<video>` of your own, `waitSign(video)` gives the same sign: put its `el` in the box around the video
+and call `stop()` when the video goes.
 
 ### Theme
 

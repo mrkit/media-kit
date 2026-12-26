@@ -173,11 +173,19 @@ with sync_playwright() as pw:
     page.wait_for_timeout(2500)
     check("the next video leaves the link to this one", SENT.get("a2.mp4", 0) < SENT["a.mp4"] / 2, SENT)
     page.wait_for_function(sign + " === 'Buffering…'", timeout=8000)
-    page.keyboard.press("k"); page.wait_for_timeout(400)
-    check("pausing takes the sign away", js("player.video.paused") and js(sign) == "")
-    page.keyboard.press("k"); RATE[0] = None
+    page.keyboard.press("k"); page.keyboard.press("Space"); page.mouse.click(640, 200); page.wait_for_timeout(100)
+    check("K, Space and a click do not pause a waiting video", not js("player.video.paused"))
+    RATE[0] = None
     page.wait_for_function("player.time > 3 && " + sign + " === ''", timeout=15000)
     check("the sign goes when the picture moves", True)
+    tag = "(() => { const c = getComputedStyle(document.querySelector('.mk-pausedtag')); return c.visibility === 'visible' ? +c.opacity : 0; })()"
+    page.keyboard.press("k"); page.wait_for_timeout(200)
+    check("a pause shows Paused", js("player.video.paused") and js(tag) == 1, js(tag))
+    page.screenshot(path=os.path.join(ROOT, "test", "last-paused.png"))
+    page.wait_for_timeout(1000)
+    check("which fades, with no waiting sign", js("player.video.paused") and js(tag) == 0 and js(sign) == "")
+    page.keyboard.press("k"); page.wait_for_timeout(200)
+    check("playing again shows neither", not js("player.video.paused") and js(tag) == 0)
     page.wait_for_function("(() => { const v = [...document.querySelectorAll('video')].find((x) => x.src.endsWith('a2.mp4')); return v.buffered.length && v.buffered.end(0) > 3; })()", timeout=8000)
     check("the next video loads once this one has enough", True)
     page.evaluate("() => { const C = AudioContext.prototype, g = C.createGain; C.createGain = function () { window.ctx = this; return g.call(this); }; player.setMuted(false); player.setVolume(0.5); player.seek(1); }")
@@ -188,6 +196,15 @@ with sync_playwright() as pw:
     t = js("player.time"); page.evaluate("() => { ctx.resume = ctx.realResume; }")
     page.wait_for_function(f"player.time > {t} + 0.3 && " + sign + " === ''", timeout=5000)
     check("the player wakes the audio and plays on", js("ctx.state") == "running")
+
+    # The same sign on a host's own <video>.
+    RATE[0] = 4000
+    page.evaluate('''async () => { const { waitSign } = await import("../player.js"); const v = document.createElement("video"); v.muted = true; v.src = "media/a.mp4?plain";
+      const box = document.createElement("div"); box.style.cssText = "position:fixed;inset:0;z-index:99;color:#fff"; window.plain = waitSign(v); box.append(v, plain.el); document.body.append(box); v.play().catch(() => {}); }''')
+    page.wait_for_timeout(900)
+    check("a plain video shows Loading", js("plain.el.textContent") == "Loading…" and js("getComputedStyle(plain.el).visibility") == "visible")
+    js("plain.stop()"); RATE[0] = None
+    check("and the sign can be taken away", not js("plain.el.isConnected"))
 
     # Slideshow: a still, a trimmed clip in the player, a still, then it closes.
     page.goto(BASE + "?show")
