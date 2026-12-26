@@ -124,7 +124,8 @@ mistake. A pause shows "Paused" over the time for under a second. The words are 
 previous items load only their headers until the current one has ten seconds ahead.
 
 For a plain `<video>` of your own, `waitSign(video)` gives the same sign: put its `el` in the box around the video
-and call `stop()` when the video goes.
+and call `stop()` when the video goes. Start the video with `play()`: with `autoplay` alone the browser calls it
+paused until it has loaded, and no sign shows.
 
 ### Theme
 
